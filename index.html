@@ -27,6 +27,7 @@ body{background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,
 #dlg p,#dlg li{font-size:15px;margin:6px 0}
 #dlg ol{padding-left:20px;margin:6px 0}
 #dlg .ok{margin-top:14px;background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:15px;cursor:pointer;float:right}
+#drawer .ver{margin-top:auto;padding:16px 22px;color:var(--mut);font-size:13px}
 #drawer hr{border:0;border-top:1px solid var(--bd);margin:6px 0}
 #main{flex:1;overflow-y:auto;padding:14px 14px 90px}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
@@ -55,7 +56,7 @@ nav button{flex:1;background:none;border:0;color:var(--mut);padding:10px 0 8px;f
 nav button span{display:block;font-size:22px}
 nav button.on{color:var(--ac)}
 #add{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:28px;border:0;background:var(--ac);color:#fff;font-size:30px;box-shadow:0 3px 10px #0004;z-index:6;cursor:pointer}
-#menu{position:fixed;z-index:20;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 6px 24px #0004;min-width:190px;display:none;overflow:hidden}
+#menu{position:fixed;z-index:35;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 6px 24px #0004;min-width:190px;display:none;overflow:auto;max-height:80vh}
 #menu button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--fg);padding:13px 16px;font-size:15px;cursor:pointer}
 #menu button.d{color:#e5484d}
 #viewer{position:fixed;inset:0;background:var(--bg);z-index:30;display:none;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -93,7 +94,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-rad
 <button data-d="how"><span>💡</span>Cómo usar</button>
 <button data-d="lang"><span>🌐</span>Idioma</button>
 <button data-d="priv"><span>🔒</span>Política de privacidad</button>
-<button data-d="share"><span>↗️</span>Compartir</button></div>
+<button data-d="share"><span>↗️</span>Compartir</button><div class="ver" id="ver"></div></div>
 <div id="dlg"><div class="box"><h2 id="dt"></h2><div id="db"></div><button class="ok" data-x="1">Cerrar</button></div></div>
 <div id="menu"></div>
 <div id="viewer"><div class="vh"><button class="ib" id="vback">←</button><div id="vt"></div><button class="ib" id="vzo">−</button><button class="ib" id="vzi">+</button><button class="ib" id="vmore"><i class="dots"></i></button></div><div id="vb"></div></div>
@@ -172,14 +173,14 @@ function toggleFav(f){f.fav=!f.fav;dbPut(f);render();if(cur==f)toast(f.fav?'Agre
 /* menú de tres puntitos */
 function showMenu(f,btn,inViewer){
  delArm=null;var m=$('menu');
- m.innerHTML=(inViewer?'':'<button data-a="open">Abrir</button>')+'<button data-a="share">Compartir</button><button data-a="fav">'+(f.fav?'Quitar de favoritos':'Agregar a favoritos')+'</button>'+(f.cat=='pdf'?'':'<button data-a="pdf">Convertir a PDF</button>')+'<button data-a="move">Mover a carpeta</button><button data-a="info">Detalles</button><button class="d" data-a="del">Eliminar</button>';
+ m.innerHTML=(inViewer?'':'<button data-a="open">Abrir</button>')+'<button data-a="share">Compartir archivo</button><button data-a="copy">Copiar</button><button data-a="ren">Renombrar</button><button data-a="fav">'+(f.fav?'Quitar de favoritos':'Agregar a favoritos')+'</button>'+(f.cat=='pdf'?'':'<button data-a="pdf">Convertir a PDF</button>')+'<button data-a="move">Mover a carpeta</button><button data-a="info">Detalles</button><button class="d" data-a="del">Eliminar</button>';
  m.style.display='block';var r=btn.getBoundingClientRect();
  m.style.top=Math.min(r.bottom,innerHeight-m.offsetHeight-10)+'px';m.style.left=Math.max(8,r.right-m.offsetWidth)+'px';
  m.onclick=function(e){var a=e.target.dataset.a;if(!a)return;
   if(a=='del'){if(delArm!=f.id){delArm=f.id;e.target.textContent='Tocá otra vez para eliminar';return}
    files=files.filter(function(x){return x!=f});dbDel(f.id);hideMenu();if(inViewer)closeViewer();render();toast('Archivo eliminado');return}
   hideMenu();
-  if(a=='open')openFile(f);if(a=='fav')toggleFav(f);if(a=='share')share(f);if(a=='pdf')toPdf(f);if(a=='move')moveDlg(f);
+  if(a=='open')openFile(f);if(a=='fav')toggleFav(f);if(a=='share')share(f);if(a=='pdf')toPdf(f);if(a=='move')moveDlg(f);if(a=='copy')copyFile(f);if(a=='ren')renameFile(f);
   if(a=='info')toast(f.name+' · '+sz(f.size)+' · '+fd(f.date));
  };
 }
@@ -265,7 +266,7 @@ var themeMode='auto';
 try{themeMode=localStorage.getItem('vt')||'auto'}catch(e){}
 function applyTheme(){var r=document.documentElement;if(themeMode=='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',themeMode)}
 applyTheme();
-function openDrawer(){$('scrim').style.display='block';$('drawer').classList.add('open')}
+function openDrawer(){$('ver').textContent='Versi\u00f3n 1.0 \u00b7 actualizaci\u00f3n '+(window.RUN_BUILD||1);$('scrim').style.display='block';$('drawer').classList.add('open')}
 function closeDrawer(){$('scrim').style.display='none';$('drawer').classList.remove('open')}
 function dlg(t,h){$('dt').textContent=t;$('db').innerHTML=h;$('dlg').style.display='flex'}
 $('dlg').onclick=function(e){if(e.target.id=='dlg'||e.target.dataset.x)$('dlg').style.display='none'};
@@ -282,7 +283,7 @@ $('drawer').onclick=async function(e){var b=e.target.closest('[data-d]');if(!b)r
 };
 /* carpetas */
 var nameCb=null;
-function askName(t,ini,cb){nameCb=cb;dlg(t,'<input id="fin" type="text" maxlength="40" placeholder="Nombre de la carpeta" value="'+esc(ini||'').replace(/"/g,'&quot;')+'"><button class="ok" data-k="name">Guardar</button><div style="clear:both"></div>');setTimeout(function(){var i=$('fin');if(i){i.focus();i.onkeydown=function(e){if(e.key=='Enter')saveName()}}},60)}
+function askName(t,ini,cb,ph){nameCb=cb;dlg(t,'<input id="fin" type="text" maxlength="120" placeholder="'+(ph||'Nombre de la carpeta')+'" value="'+esc(ini||'').replace(/"/g,'&quot;')+'"><button class="ok" data-k="name">Guardar</button><div style="clear:both"></div>');setTimeout(function(){var i=$('fin');if(i){i.focus();i.onkeydown=function(e){if(e.key=='Enter')saveName()}}},60)}
 function saveName(){var v=($('fin').value||'').trim();if(!v)return toast('Escribí un nombre');$('dlg').style.display='none';var c=nameCb;nameCb=null;if(c)c(v)}
 $('nf').onclick=function(){askName('Nueva carpeta','',function(n){var o={id:'fld_'+Date.now(),kind:'folder',name:n,date:Date.now()};folders.push(o);dbPut(o);render();toast('Carpeta creada: '+n)})};
 $('dlg').addEventListener('click',function(e){var k=e.target.dataset.k;if(!k)return;
@@ -290,6 +291,12 @@ $('dlg').addEventListener('click',function(e){var k=e.target.dataset.k;if(!k)ret
  if(k=='reload')location.reload();
  if(k=='mv'){var f=byId(e.target.dataset.f),id=e.target.dataset.fid||null;if(f){f.folder=id;dbPut(f);$('dlg').style.display='none';render();var x=folders.filter(function(q){return q.id==id})[0];toast(x?'Movido a '+x.name:'Salió de la carpeta')}}
 });
+function renameFile(f){var m=f.name.match(/(\.[^.]+)$/),ext=m?m[1]:'';
+ askName('Renombrar archivo',f.name,function(n){n=n.replace(/[\/\\]/g,'_');if(ext&&!/\.[^.]+$/.test(n))n+=ext;f.name=n;f.cat=catOf(n);dbPut(f);if(cur==f)$('vt').textContent=n;render();toast('Nombre cambiado')},'Nombre del archivo')}
+function copyFile(f){var m=f.name.match(/^(.*?)(\.[^.]+)?$/),base=m[1],ext=m[2]||'',n=base+' (copia)'+ext,i=2;
+ while(files.some(function(x){return x.name==n&&x.folder==f.folder}))n=base+' (copia '+(i++)+')'+ext;
+ var o={id:Date.now()+'_cp',name:n,size:f.size,type:f.type,cat:f.cat,date:Date.now(),fav:false,opened:0,folder:f.folder||null,blob:f.blob};
+ files.push(o);dbPut(o);render();toast('Copia creada: '+n)}
 function moveDlg(f){
  var b=folders.length?'<button class="mvb" data-k="mv" data-f="'+f.id+'" data-fid="">'+(f.folder?'':'✔ ')+'Sin carpeta (Inicio)</button>'+folders.map(function(x){return '<button class="mvb" data-k="mv" data-f="'+f.id+'" data-fid="'+x.id+'">'+(f.folder==x.id?'✔ ':'')+esc(x.name)+'</button>'}).join(''):'<p>Todavía no tenés carpetas.<br>Tocá el ícono de carpeta con + arriba a la derecha para crear una.</p>';
  dlg('Mover a carpeta',b)}
@@ -335,7 +342,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)chec
 openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});render();checkOpenWith();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=2;window.RUN_BUILD=BUILD;
+var BUILD=3;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
