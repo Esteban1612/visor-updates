@@ -107,12 +107,12 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-rad
 <script type="text/plain" id="appjs">
 var $=function(i){return document.getElementById(i)};
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
-var CATS=[['all','Archivos','#e5484d','ALL'],['ppt','Archivos PPT','#f26b3a','PPT'],['doc','Archivos DOC','#2f6fe0','DOC'],['xls','Archivos XLS','#1a9d55','XLS'],['pdf','Archivos PDF','#c4302b','PDF'],['img','Imágenes','#8b5cf6','IMG'],['txt','Archivos TXT','#6b7280','TXT']];
+var CATS=[['all','Archivos','#e5484d','TODOS'],['ppt','Archivos PPT','#f26b3a','PPT'],['doc','Archivos DOC','#2f6fe0','DOC'],['xls','Archivos XLS','#1a9d55','XLS'],['pdf','Archivos PDF','#c4302b','PDF'],['img','Imágenes','#8b5cf6','IMG'],['html','Archivos HTML','#0e9aa7','HTML'],['xml','Archivos XML','#d97706','XML'],['txt','Archivos TXT','#6b7280','TXT']];
 var files=[],folders=[],curFolder=null,tab=0,cat='all',db=null,cur=null,zoom=1,zfn=null,delArm=null;
 function catOf(n){var e=(n.split('.').pop()||'').toLowerCase();
  if(['ppt','pptx'].indexOf(e)>-1)return 'ppt';if(['doc','docx'].indexOf(e)>-1)return 'doc';if(['xls','xlsx','csv','ods'].indexOf(e)>-1)return 'xls';
- if(e=='pdf')return 'pdf';if(['jpg','jpeg','png','gif','webp','bmp','svg'].indexOf(e)>-1)return 'img';return 'txt'}
-function meta(c){return CATS.filter(function(x){return x[0]==c})[0]||CATS[6]}
+ if(e=='pdf')return 'pdf';if(e=='html'||e=='htm')return 'html';if(e=='xml')return 'xml';if(['jpg','jpeg','png','gif','webp','bmp','svg'].indexOf(e)>-1)return 'img';return 'txt'}
+function meta(c){return CATS.filter(function(x){return x[0]==c})[0]||CATS[8]}
 function sz(b){return b<1024?b+' B':b<1048576?Math.round(b/1024)+' KB':(b/1048576).toFixed(1)+' MB'}
 function fd(t){return new Date(t).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'})}
 function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
@@ -138,8 +138,7 @@ function render(){
   l=l.filter(function(f){return f.folder==fo.id}).sort(byDate);empty='Esta carpeta está vacía.<br>Tocá + para agregar archivos.';
  }else{
   $('title').textContent='Visor de archivos';
-  h+='<div class="tiles">'+CATS.slice(0,6).map(function(c){return tile(c)}).join('')+'</div>';
-  h+='<div class="tiles" style="grid-template-columns:repeat(2,1fr)">'+tile(CATS[4])+tile(CATS[5])+'</div>';
+  h+='<div class="tiles">'+CATS.map(function(c){return tile(c)}).join('')+'</div>';
   if(cat=='all'){
    if(folders.length)h+='<h3>Carpetas</h3>'+folders.slice().sort(function(a,b){return a.name.localeCompare(b.name)}).map(folderRow).join('');
    l=l.filter(function(f){return !f.folder});
@@ -151,7 +150,7 @@ function render(){
  else h+=l.map(fileRow).join('');
  $('main').innerHTML=h;
 }
-function tile(c){return '<div class="tile'+(cat==c[0]?' on':'')+'" data-c="'+c[0]+'"><div class="ic" style="background:'+c[2]+'">'+c[3]+'</div>'+c[1]+'</div>'}
+function tile(c){return '<div class="tile'+(cat==c[0]?' on':'')+'" data-c="'+c[0]+'"><div class="ic" style="background:'+c[2]+(c[3].length>3?';font-size:10px':'')+'">'+c[3]+'</div>'+c[1]+'</div>'}
 function byId(id){return files.filter(function(f){return f.id==id})[0]}
 $('main').onclick=function(e){
  var t=e.target.closest('[data-c],[data-o],[data-f],[data-m],[data-fo],[data-fm],[data-up]');if(!t)return;
@@ -218,6 +217,11 @@ async function openFile(f){
    vb.innerHTML='<div class="tabs"></div><div class="tw" style="overflow:auto"></div>';var tb=vb.firstChild,tw=vb.lastChild;
    var show=function(n){tw.innerHTML=XLSX.utils.sheet_to_html(wb.Sheets[n]).replace(/<table/,'<table class="tbl"')};
    wb.SheetNames.forEach(function(n){var b=document.createElement('button');b.textContent=n;b.onclick=function(){show(n)};tb.appendChild(b)});show(wb.SheetNames[0])}
+  else if(f.cat=='html'){var th=await f.blob.text();
+   vb.innerHTML='<div class="crumb" style="gap:8px;justify-content:flex-start"><button class="s" id="hv1">P\u00e1gina</button><button class="s" id="hv2">C\u00f3digo</button></div><div id="hbox"></div>';
+   var hb=$('hbox'),showP=function(){hb.innerHTML='<iframe sandbox="" style="width:100%;height:70vh;border:1px solid var(--bd);border-radius:12px;background:#fff"></iframe>';hb.firstChild.srcdoc=th},showC=function(){hb.innerHTML='<pre>'+esc(th)+'</pre>'};
+   $('hv1').onclick=showP;$('hv2').onclick=showC;showP()}
+  else if(f.cat=='xml'){vb.innerHTML='<pre>'+esc(fmtXml(await f.blob.text()))+'</pre>'}
   else if(f.cat=='ppt'||ext=='doc')vb.innerHTML='<div class="msg">Este formato ('+ext+') no se puede mostrar acá.<br>Podés compartirlo desde el menú ⋮.</div>';
   else{var t=await f.blob.text();if(/\u0000/.test(t.slice(0,2000)))vb.innerHTML='<div class="msg">Este formato no se puede mostrar como texto.</div>';else vb.innerHTML='<pre>'+esc(ext=='json'?pj(t):t)+'</pre>'}
  }catch(err){vb.innerHTML='<div class="msg">No pude abrir este archivo.<br>'+esc(err.message||err)+'</div>'}
@@ -253,6 +257,9 @@ async function toPdf(f){
   files.push(o);dbPut(o);render();toast('Listo: se creó '+nm+' en la categoría PDF');
  }catch(err){toast('No se pudo convertir: '+(err.message||err))}
 }
+function fmtXml(t){try{var d=new DOMParser().parseFromString(t,'application/xml');if(d.getElementsByTagName('parsererror').length)return t;
+ var x=new XMLSerializer().serializeToString(d).replace(/>\s*</g,'>\n<'),pad=0,out='';
+ x.split('\n').forEach(function(n){if(/^<\//.test(n))pad=Math.max(pad-1,0);out+=new Array(pad+1).join('  ')+n+'\n';if(/^<[^!?\/][^>]*[^\/]>$/.test(n))pad++});return out}catch(e){return t}}
 function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
 var themeMode='auto';
 try{themeMode=localStorage.getItem('vt')||'auto'}catch(e){}
@@ -325,10 +332,10 @@ async function checkOpenWith(){
  }catch(e){toast('No pude abrir el archivo: '+((e&&e.message)||e))}
 }
 document.addEventListener('visibilitychange',function(){if(!document.hidden)checkOpenWith()});
-openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});render();checkOpenWith();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
+openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});render();checkOpenWith();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=1;window.RUN_BUILD=BUILD;
+var BUILD=2;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
