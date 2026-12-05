@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Visor de archivos</title>
+<style id="css">
+:root{--bg:#f2f4f8;--fg:#1c1f26;--card:#fff;--ac:#1f6fff;--mut:#6b7280;--bd:#e3e6ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121317;--fg:#eceef2;--card:#1d1f26;--ac:#6ea0ff;--mut:#9aa1ad;--bd:#2c2f38;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121317;--fg:#eceef2;--card:#1d1f26;--ac:#6ea0ff;--mut:#9aa1ad;--bd:#2c2f38;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+.top{background:var(--ac);color:#fff;padding:8px 14px 8px 6px;font-size:20px;font-weight:700;display:flex;align-items:center;gap:6px}
+.top .ib{color:#fff}
+.bars{display:block;width:22px;height:2px;background:currentColor;box-shadow:0 -7px 0 currentColor,0 7px 0 currentColor;pointer-events:none}
+#scrim{position:fixed;inset:0;background:#0006;z-index:45;display:none}
+#drawer{position:fixed;top:0;bottom:0;left:0;width:78%;max-width:300px;background:var(--card);z-index:50;transform:translateX(-102%);transition:transform .22s;padding-top:env(safe-area-inset-top,0px);display:flex;flex-direction:column}
+#drawer.open{transform:none}
+#drawer .dlogo{padding:34px 16px 16px;text-align:center}
+#drawer .dtitle{font-size:21px;font-weight:600;margin-top:10px}
+#drawer button{display:flex;align-items:center;gap:18px;background:none;border:0;color:var(--fg);text-align:left;padding:15px 22px;font-size:17px;cursor:pointer;width:100%}
+#drawer button span{width:28px;text-align:center;font-size:22px}
+#dlg{position:fixed;inset:0;background:#0007;z-index:60;display:none;align-items:center;justify-content:center;padding:20px}
+#dlg .box{background:var(--card);border-radius:16px;padding:20px;max-width:380px;width:100%;max-height:80vh;overflow:auto}
+#dlg h2{margin:0 0 10px;font-size:18px}
+#dlg p,#dlg li{font-size:15px;margin:6px 0}
+#dlg ol{padding-left:20px;margin:6px 0}
+#dlg .ok{margin-top:14px;background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:15px;cursor:pointer;float:right}
+#drawer hr{border:0;border-top:1px solid var(--bd);margin:6px 0}
+#main{flex:1;overflow-y:auto;padding:14px 14px 90px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.tile{background:var(--card);border:2px solid transparent;border-radius:16px;padding:12px 4px;text-align:center;font-size:13px;cursor:pointer}
+.tile.on{border-color:var(--ac)}
+.ic{width:42px;height:52px;border-radius:6px;margin:0 auto 6px;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
+.crumb{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.crumb .s{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;font-size:15px;cursor:pointer}
+.mvb{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--bd);padding:13px 4px;font-size:16px;color:var(--fg);cursor:pointer}
+#fin{width:100%;font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg)}
+#intro{position:fixed;inset:0;background:#0b1b5a;z-index:100;transition:opacity .4s}
+#intro video{width:100%;height:100%;object-fit:cover;display:block}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:10px 6px 10px 12px;margin-bottom:8px;position:relative}
+.row .ic{width:34px;height:42px;margin:0;font-size:10px;flex:none}
+.inf{flex:1;min-width:0;cursor:pointer}
+.inf b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inf small{color:var(--mut);font-size:12px}
+.ib{background:none;border:0;color:var(--fg);font-size:22px;width:40px;height:40px;cursor:pointer;border-radius:20px}
+.fav{color:var(--ac)}
+.dots{display:block;width:4px;height:4px;border-radius:50%;background:currentColor;margin:0 auto;box-shadow:0 -7px 0 currentColor,0 7px 0 currentColor;pointer-events:none}
+.ib{display:flex;align-items:center;justify-content:center;flex:none}
+h3{margin:4px 0 10px;font-size:15px;color:var(--mut)}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:10px 0 8px;font-size:12px;cursor:pointer}
+nav button span{display:block;font-size:22px}
+nav button.on{color:var(--ac)}
+#add{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:28px;border:0;background:var(--ac);color:#fff;font-size:30px;box-shadow:0 3px 10px #0004;z-index:6;cursor:pointer}
+#menu{position:fixed;z-index:20;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 6px 24px #0004;min-width:190px;display:none;overflow:hidden}
+#menu button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--fg);padding:13px 16px;font-size:15px;cursor:pointer}
+#menu button.d{color:#e5484d}
+#viewer{position:fixed;inset:0;background:var(--bg);z-index:30;display:none;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+#viewer .vh{display:flex;align-items:center;gap:4px;background:var(--ac);color:#fff;padding:6px 6px}
+#viewer .vh .ib{color:#fff}
+#vt{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vb{flex:1;overflow:auto;padding:12px}
+.page{display:block;margin:0 auto 12px;background:#fff;box-shadow:0 1px 4px #0003;max-width:none}
+#vb img{display:block;margin:0 auto}
+.doc{background:var(--card);border-radius:12px;padding:16px;overflow-x:auto}
+.tbl{border-collapse:collapse;font-size:14px}
+.tbl td,.tbl th,.doc td{border:1px solid var(--bd);padding:4px 8px;white-space:nowrap}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+.tabs button{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;cursor:pointer}
+pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-radius:12px;padding:14px;font:13px/1.5 ui-monospace,Menlo,monospace;margin:0}
+.msg{text-align:center;color:var(--mut);padding:40px 16px}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:40;display:none;max-width:90%;text-align:center}
+#root{flex:1;display:flex;flex-direction:column;min-height:0}
+</style>
+</head>
+<body>
+<div id="root">
+<div class="top"><button class="ib" id="hb" aria-label="Menú"><i class="bars"></i></button><span id="title" style="flex:1">Visor de archivos</span><button class="ib" id="nf" aria-label="Nueva carpeta"><svg viewBox="0 0 24 24" width="28" height="28" style="pointer-events:none" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 11v6M9 14h6"/></svg></button></div>
+<div id="main"></div>
+<input id="inp" type="file" multiple style="display:none">
+<button id="add" aria-label="Agregar archivos">+</button>
+<nav>
+<button id="n0" class="on"><span>🏠</span>Inicio</button>
+<button id="n1"><span>🕘</span>Reciente</button>
+<button id="n2"><span>♡</span>Favoritos</button>
+</nav>
+<div id="scrim"></div>
+<div id="drawer"><div class="dlogo"><svg viewBox="0 0 160 105" width="150" height="98" aria-hidden="true"><g transform="rotate(-18 50 60)"><rect x="20" y="20" width="54" height="68" rx="5" fill="#f26b3a"/><text x="46" y="60" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">PPT</text></g><g transform="rotate(18 110 60)"><rect x="86" y="20" width="54" height="68" rx="5" fill="#2f6fe0"/><text x="114" y="60" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">DOC</text></g><rect x="52" y="12" width="56" height="74" rx="5" fill="#e5352b"/><text x="80" y="54" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">FILES</text></svg><div class="dtitle">Menú de Archivos</div></div>
+<button data-d="pro"><span>🏅</span>Pasar a Pro</button>
+<button data-d="how"><span>💡</span>Cómo usar</button>
+<button data-d="lang"><span>🌐</span>Idioma</button>
+<button data-d="priv"><span>🔒</span>Política de privacidad</button>
+<button data-d="share"><span>↗️</span>Compartir</button></div>
+<div id="dlg"><div class="box"><h2 id="dt"></h2><div id="db"></div><button class="ok" data-x="1">Cerrar</button></div></div>
+<div id="menu"></div>
+<div id="viewer"><div class="vh"><button class="ib" id="vback">←</button><div id="vt"></div><button class="ib" id="vzo">−</button><button class="ib" id="vzi">+</button><button class="ib" id="vmore"><i class="dots"></i></button></div><div id="vb"></div></div>
+<div id="toast"></div>
+<div id="intro"><video id="introv" src="splash.mp4" muted playsinline autoplay preload="auto"></video></div>
+</div>
+<script src="lib/pdf.min.js"></script>
+<script src="lib/mammoth.browser.min.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script type="text/plain" id="appjs">
+var $=function(i){return document.getElementById(i)};
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+var CATS=[['all','Archivos','#e5484d','ALL'],['ppt','Archivos PPT','#f26b3a','PPT'],['doc','Archivos DOC','#2f6fe0','DOC'],['xls','Archivos XLS','#1a9d55','XLS'],['pdf','Archivos PDF','#c4302b','PDF'],['img','Imágenes','#8b5cf6','IMG'],['txt','Archivos TXT','#6b7280','TXT']];
+var files=[],folders=[],curFolder=null,tab=0,cat='all',db=null,cur=null,zoom=1,zfn=null,delArm=null;
+function catOf(n){var e=(n.split('.').pop()||'').toLowerCase();
+ if(['ppt','pptx'].indexOf(e)>-1)return 'ppt';if(['doc','docx'].indexOf(e)>-1)return 'doc';if(['xls','xlsx','csv','ods'].indexOf(e)>-1)return 'xls';
+ if(e=='pdf')return 'pdf';if(['jpg','jpeg','png','gif','webp','bmp','svg'].indexOf(e)>-1)return 'img';return 'txt'}
+function meta(c){return CATS.filter(function(x){return x[0]==c})[0]||CATS[6]}
+function sz(b){return b<1024?b+' B':b<1048576?Math.round(b/1024)+' KB':(b/1048576).toFixed(1)+' MB'}
+function fd(t){return new Date(t).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'})}
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none'},2800)}
+/* almacenamiento */
+function openDB(){return new Promise(function(ok){try{var r=indexedDB.open('visor',1);r.onupgradeneeded=function(){r.result.createObjectStore('f',{keyPath:'id'})};r.onsuccess=function(){db=r.result;ok()};r.onerror=function(){ok()}}catch(e){ok()}})}
+function dbAll(){return new Promise(function(ok){if(!db)return ok([]);try{var q=db.transaction('f').objectStore('f').getAll();q.onsuccess=function(){ok(q.result)};q.onerror=function(){ok([])}}catch(e){ok([])}})}
+function dbPut(o){if(!db)return;try{db.transaction('f','readwrite').objectStore('f').put(o)}catch(e){}}
+function dbDel(id){if(!db)return;try{db.transaction('f','readwrite').objectStore('f').delete(id)}catch(e){}}
+/* pantalla principal */
+var FSVG='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="#fff" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>';
+function fileRow(f){var m=meta(f.cat);return '<div class="row"><div class="ic" style="background:'+m[2]+'">'+m[3]+'</div><div class="inf" data-o="'+f.id+'"><b>'+esc(f.name)+'</b><small>'+fd(f.date)+' · '+sz(f.size)+'</small></div><button class="ib fav" data-f="'+f.id+'">'+(f.fav?'♥':'♡')+'</button><button class="ib" data-m="'+f.id+'"><i class="dots"></i></button></div>'}
+function folderRow(x){var n=files.filter(function(f){return f.folder==x.id}).length;return '<div class="row"><div class="ic" style="background:#f2a900;width:34px;height:42px">'+FSVG+'</div><div class="inf" data-fo="'+x.id+'"><b>'+esc(x.name)+'</b><small>'+n+(n==1?' archivo':' archivos')+'</small></div><button class="ib" data-fm="'+x.id+'"><i class="dots"></i></button></div>'}
+function render(){
+ var h='',fo=curFolder?folders.filter(function(x){return x.id==curFolder})[0]:null;
+ if(curFolder&&!fo)curFolder=null;
+ var l=files.slice(),byDate=function(a,b){return b.date-a.date},empty='';
+ if(tab==1){l=l.filter(function(f){return f.opened}).sort(function(a,b){return b.opened-a.opened});$('title').textContent='Reciente';empty='Todavía no abriste ningún archivo.'}
+ else if(tab==2){l=l.filter(function(f){return f.fav}).sort(byDate);$('title').textContent='Favoritos';empty='No tenés favoritos.'}
+ else if(fo){
+  $('title').textContent=fo.name;
+  h+='<div class="crumb"><button class="s" data-up="1">← Inicio</button><button class="ib" data-fm="'+fo.id+'"><i class="dots"></i></button></div>';
+  l=l.filter(function(f){return f.folder==fo.id}).sort(byDate);empty='Esta carpeta está vacía.<br>Tocá + para agregar archivos.';
+ }else{
+  $('title').textContent='Visor de archivos';
+  h+='<div class="tiles">'+CATS.slice(0,6).map(function(c){return tile(c)}).join('')+'</div>';
+  h+='<div class="tiles" style="grid-template-columns:repeat(2,1fr)">'+tile(CATS[4])+tile(CATS[5])+'</div>';
+  if(cat=='all'){
+   if(folders.length)h+='<h3>Carpetas</h3>'+folders.slice().sort(function(a,b){return a.name.localeCompare(b.name)}).map(folderRow).join('');
+   l=l.filter(function(f){return !f.folder});
+  }else l=l.filter(function(f){return f.cat==cat});
+  l.sort(byDate);h+='<h3>'+esc(meta(cat)[1])+'</h3>';
+  empty=(cat=='all'&&folders.length)?'':'No hay archivos todavía.<br>Tocá + para agregar.';
+ }
+ if(!l.length)h+=empty?'<div class="empty">'+empty+'</div>':'';
+ else h+=l.map(fileRow).join('');
+ $('main').innerHTML=h;
+}
+function tile(c){return '<div class="tile'+(cat==c[0]?' on':'')+'" data-c="'+c[0]+'"><div class="ic" style="background:'+c[2]+'">'+c[3]+'</div>'+c[1]+'</div>'}
+function byId(id){return files.filter(function(f){return f.id==id})[0]}
+$('main').onclick=function(e){
+ var t=e.target.closest('[data-c],[data-o],[data-f],[data-m],[data-fo],[data-fm],[data-up]');if(!t)return;
+ if(t.dataset.up){if(history.state&&history.state.fo)history.back();else{curFolder=null;render()}}
+ else if(t.dataset.fo){curFolder=t.dataset.fo;try{history.pushState({fo:1},'')}catch(x){}render()}
+ else if(t.dataset.fm)folderMenu(t.dataset.fm,t);
+ else if(t.dataset.c){cat=t.dataset.c;render()}
+ else if(t.dataset.o)openFile(byId(t.dataset.o));
+ else if(t.dataset.f)toggleFav(byId(t.dataset.f));
+ else if(t.dataset.m)showMenu(byId(t.dataset.m),t,false);
+};
+['n0','n1','n2'].forEach(function(id,i){$(id).onclick=function(){tab=i;if(i==0){curFolder=null;cat='all'}['n0','n1','n2'].forEach(function(x,j){$(x).className=j==i?'on':''});render()}});
+$('add').onclick=function(){$('inp').click()};
+$('inp').onchange=function(e){
+ var a=[].slice.call(e.target.files);a.forEach(function(f,i){var o={id:Date.now()+'_'+i,name:f.name,size:f.size,type:f.type,cat:catOf(f.name),date:Date.now(),fav:false,opened:0,folder:curFolder,blob:f};files.push(o);dbPut(o)});
+ e.target.value='';if(a.length)toast(a.length+(a.length>1?' archivos agregados':' archivo agregado'));render();
+};
+function toggleFav(f){f.fav=!f.fav;dbPut(f);render();if(cur==f)toast(f.fav?'Agregado a favoritos':'Quitado de favoritos')}
+/* menú de tres puntitos */
+function showMenu(f,btn,inViewer){
+ delArm=null;var m=$('menu');
+ m.innerHTML=(inViewer?'':'<button data-a="open">Abrir</button>')+'<button data-a="share">Compartir</button><button data-a="fav">'+(f.fav?'Quitar de favoritos':'Agregar a favoritos')+'</button>'+(f.cat=='pdf'?'':'<button data-a="pdf">Convertir a PDF</button>')+'<button data-a="move">Mover a carpeta</button><button data-a="info">Detalles</button><button class="d" data-a="del">Eliminar</button>';
+ m.style.display='block';var r=btn.getBoundingClientRect();
+ m.style.top=Math.min(r.bottom,innerHeight-m.offsetHeight-10)+'px';m.style.left=Math.max(8,r.right-m.offsetWidth)+'px';
+ m.onclick=function(e){var a=e.target.dataset.a;if(!a)return;
+  if(a=='del'){if(delArm!=f.id){delArm=f.id;e.target.textContent='Tocá otra vez para eliminar';return}
+   files=files.filter(function(x){return x!=f});dbDel(f.id);hideMenu();if(inViewer)closeViewer();render();toast('Archivo eliminado');return}
+  hideMenu();
+  if(a=='open')openFile(f);if(a=='fav')toggleFav(f);if(a=='share')share(f);if(a=='pdf')toPdf(f);if(a=='move')moveDlg(f);
+  if(a=='info')toast(f.name+' · '+sz(f.size)+' · '+fd(f.date));
+ };
+}
+function hideMenu(){$('menu').style.display='none'}
+document.addEventListener('click',function(e){if(!e.target.closest('#menu')&&!e.target.closest('[data-m]')&&!e.target.closest('#vmore'))hideMenu()},true);
+async function share(f){
+ var P=(window.Capacitor&&Capacitor.Plugins)||{};
+ if(P.Share&&P.Filesystem){try{var b64=await new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(String(r.result).split(',')[1])};r.onerror=no;r.readAsDataURL(f.blob)});var w=await P.Filesystem.writeFile({path:f.name,data:b64,directory:'CACHE'});await P.Share.share({title:f.name,url:w.uri});return}catch(e){if(/cancel/i.test((e&&e.message)||''))return;toast('No se pudo compartir: '+((e&&e.message)||e));return}}
+ var file=new File([f.blob],f.name,{type:f.type||'application/octet-stream'});
+ try{
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:f.name});return}
+ }catch(e){if(e&&e.name=='AbortError')return}
+ toast('Compartir no está disponible en esta pantalla. En el APK abrirá el menú de WhatsApp, Gmail, Drive, etc.');
+}
+/* visor */
+$('vback').onclick=closeViewer;$('vmore').onclick=function(e){if(cur)showMenu(cur,e.currentTarget,true)};
+function closeViewer(){$('viewer').style.display='none';cur=null;zfn=null;hideMenu();$('vb').innerHTML=''}
+function setZoom(z){zoom=Math.max(.4,Math.min(4,z));if(zfn)zfn()}
+$('vzi').onclick=function(){setZoom(zoom+.25)};$('vzo').onclick=function(){setZoom(zoom-.25)};
+async function openFile(f){
+ if(!f)return;cur=f;f.opened=Date.now();dbPut(f);zoom=1;zfn=null;
+ $('vt').textContent=f.name;$('viewer').style.display='flex';var vb=$('vb');vb.innerHTML='<div class="msg">Abriendo…</div>';
+ var ext=(f.name.split('.').pop()||'').toLowerCase();
+ try{
+  if(f.cat=='img'){var u=URL.createObjectURL(f.blob);vb.innerHTML='<img alt="">';var im=vb.firstChild;im.onload=function(){zfn=function(){im.style.width=(Math.min(innerWidth-24,im.naturalWidth)*zoom)+'px'};zfn()};im.src=u}
+  else if(ext=='pdf'){
+   if(!window.pdfjsLib)return vb.innerHTML='<div class="msg">No se pudo cargar el lector de PDF.</div>';
+   var d=await pdfjsLib.getDocument({data:await f.blob.arrayBuffer()}).promise;vb.innerHTML='';var w=Math.min(innerWidth-24,900);
+   for(var i=1;i<=d.numPages&&cur==f;i++){var p=await d.getPage(i),b=p.getViewport({scale:1}),s=w/b.width*(devicePixelRatio||1),v=p.getViewport({scale:s});
+    var c=document.createElement('canvas');c.className='page';c.width=v.width;c.height=v.height;c.style.width=w+'px';vb.appendChild(c);await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise}
+   zfn=function(){vb.querySelectorAll('canvas').forEach(function(c){c.style.width=(w*zoom)+'px'})}}
+  else if(ext=='docx'){var r=await mammoth.convertToHtml({arrayBuffer:await f.blob.arrayBuffer()});vb.innerHTML='<div class="doc">'+r.value+'</div>'}
+  else if(f.cat=='xls'){
+   var wb=ext=='csv'?XLSX.read(await f.blob.text(),{type:'string'}):XLSX.read(await f.blob.arrayBuffer(),{type:'array'});
+   vb.innerHTML='<div class="tabs"></div><div class="tw" style="overflow:auto"></div>';var tb=vb.firstChild,tw=vb.lastChild;
+   var show=function(n){tw.innerHTML=XLSX.utils.sheet_to_html(wb.Sheets[n]).replace(/<table/,'<table class="tbl"')};
+   wb.SheetNames.forEach(function(n){var b=document.createElement('button');b.textContent=n;b.onclick=function(){show(n)};tb.appendChild(b)});show(wb.SheetNames[0])}
+  else if(f.cat=='ppt'||ext=='doc')vb.innerHTML='<div class="msg">Este formato ('+ext+') no se puede mostrar acá.<br>Podés compartirlo desde el menú ⋮.</div>';
+  else{var t=await f.blob.text();if(/\u0000/.test(t.slice(0,2000)))vb.innerHTML='<div class="msg">Este formato no se puede mostrar como texto.</div>';else vb.innerHTML='<pre>'+esc(ext=='json'?pj(t):t)+'</pre>'}
+ }catch(err){vb.innerHTML='<div class="msg">No pude abrir este archivo.<br>'+esc(err.message||err)+'</div>'}
+}
+async function toPdf(f){
+ if(!window.jspdf)return toast('No se pudo cargar el conversor de PDF.');
+ var ext=(f.name.split('.').pop()||'').toLowerCase();
+ if(ext=='pdf')return toast('Ya es un PDF');
+ if(f.cat=='ppt'||ext=='doc')return toast('Este formato no se puede convertir a PDF acá.');
+ toast('Convirtiendo a PDF…');
+ try{
+  var doc=new window.jspdf.jsPDF({unit:'pt',format:'a4'}),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=40;
+  if(f.cat=='img'){
+   var u=URL.createObjectURL(f.blob),im=new Image();
+   await new Promise(function(ok,no){im.onload=ok;im.onerror=function(){no(new Error('imagen no válida'))};im.src=u});
+   var k=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+   c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+   var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+   var s=Math.min((W-2*M)/c.width,(H-2*M)/c.height),w=c.width*s,h=c.height*s;
+   doc.addImage(c.toDataURL('image/jpeg',.9),'JPEG',(W-w)/2,(H-h)/2,w,h);
+  }else{
+   var t,mono=true;
+   if(ext=='docx'){t=(await mammoth.extractRawText({arrayBuffer:await f.blob.arrayBuffer()})).value;mono=false}
+   else if(f.cat=='xls'){var wb=ext=='csv'?XLSX.read(await f.blob.text(),{type:'string'}):XLSX.read(await f.blob.arrayBuffer(),{type:'array'});
+    t=wb.SheetNames.map(function(n){return '== '+n+' ==\n'+XLSX.utils.sheet_to_csv(wb.Sheets[n],{FS:'  |  '})}).join('\n\n')}
+   else{t=await f.blob.text();if(/\u0000/.test(t.slice(0,2000)))return toast('Este formato no se puede convertir a PDF.');if(ext=='json')t=pj(t);mono=ext!='txt'}
+   doc.setFont(mono?'courier':'helvetica','normal');doc.setFontSize(mono?9:11);
+   var lh=mono?12:15,y=M+10,ls=doc.splitTextToSize(t,W-2*M);
+   for(var i=0;i<ls.length;i++){if(y>H-M){doc.addPage();y=M+10}doc.text(ls[i],M,y);y+=lh}
+  }
+  var nb=doc.output('blob'),nm=f.name.replace(/\.[^.]+$/,'')+'.pdf';
+  var o={id:Date.now()+'_pdf',name:nm,size:nb.size,type:'application/pdf',cat:'pdf',date:Date.now(),fav:false,opened:0,folder:f.folder||null,blob:nb};
+  files.push(o);dbPut(o);render();toast('Listo: se creó '+nm+' en la categoría PDF');
+ }catch(err){toast('No se pudo convertir: '+(err.message||err))}
+}
+function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
+var themeMode='auto';
+try{themeMode=localStorage.getItem('vt')||'auto'}catch(e){}
+function applyTheme(){var r=document.documentElement;if(themeMode=='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',themeMode)}
+applyTheme();
+function openDrawer(){$('scrim').style.display='block';$('drawer').classList.add('open')}
+function closeDrawer(){$('scrim').style.display='none';$('drawer').classList.remove('open')}
+function dlg(t,h){$('dt').textContent=t;$('db').innerHTML=h;$('dlg').style.display='flex'}
+$('dlg').onclick=function(e){if(e.target.id=='dlg'||e.target.dataset.x)$('dlg').style.display='none'};
+$('hb').onclick=openDrawer;$('scrim').onclick=closeDrawer;
+$('drawer').onclick=async function(e){var b=e.target.closest('[data-d]');if(!b)return;var a=b.dataset.d;closeDrawer();
+ if(a=='pro')dlg('Pasar a Pro','<p>La versión Pro todavía no existe. Próximamente: más funciones.</p><p>Mientras tanto, todo es gratis y sin anuncios.</p>');
+ else if(a=='how')dlg('Cómo usar','<ol><li>Tocá el botón + y elegí tus archivos.</li><li>Tocá un archivo para abrirlo.</li><li>Con los tres puntitos de cada archivo podés compartir, marcar favorito, convertir a PDF o eliminar.</li><li>Abajo tenés Inicio, Reciente y Favoritos.</li></ol>');
+ else if(a=='lang')dlg('Idioma','<p>✔ Español</p><p>Más idiomas, próximamente.</p>');
+ else if(a=='priv')dlg('Política de privacidad','<p>Tus archivos se guardan solo en tu celular. No se suben a ningún servidor.</p><p>La app no tiene anuncios ni recopila datos tuyos.</p>');
+ else if(a=='share'){var P=(window.Capacitor&&Capacitor.Plugins)||{};
+  if(P.OpenWith&&P.Share){try{toast('Preparando el APK…');var r=await P.OpenWith.copyApk();await P.Share.share({title:'Visor de Archivos',url:'file://'+r.path});return}catch(x){if(/cancel/i.test((x&&x.message)||''))return;toast('No se pudo compartir el APK: '+((x&&x.message)||x));return}}
+  try{if(navigator.share){await navigator.share({title:'Menú de Archivos',url:location.href});return}}catch(x){if(x&&x.name=='AbortError')return}
+  toast('Compartir el APK solo funciona en la app instalada.')}
+};
+/* carpetas */
+var nameCb=null;
+function askName(t,ini,cb){nameCb=cb;dlg(t,'<input id="fin" type="text" maxlength="40" placeholder="Nombre de la carpeta" value="'+esc(ini||'').replace(/"/g,'&quot;')+'"><button class="ok" data-k="name">Guardar</button><div style="clear:both"></div>');setTimeout(function(){var i=$('fin');if(i){i.focus();i.onkeydown=function(e){if(e.key=='Enter')saveName()}}},60)}
+function saveName(){var v=($('fin').value||'').trim();if(!v)return toast('Escribí un nombre');$('dlg').style.display='none';var c=nameCb;nameCb=null;if(c)c(v)}
+$('nf').onclick=function(){askName('Nueva carpeta','',function(n){var o={id:'fld_'+Date.now(),kind:'folder',name:n,date:Date.now()};folders.push(o);dbPut(o);render();toast('Carpeta creada: '+n)})};
+$('dlg').addEventListener('click',function(e){var k=e.target.dataset.k;if(!k)return;
+ if(k=='name')saveName();
+ if(k=='reload')location.reload();
+ if(k=='mv'){var f=byId(e.target.dataset.f),id=e.target.dataset.fid||null;if(f){f.folder=id;dbPut(f);$('dlg').style.display='none';render();var x=folders.filter(function(q){return q.id==id})[0];toast(x?'Movido a '+x.name:'Salió de la carpeta')}}
+});
+function moveDlg(f){
+ var b=folders.length?'<button class="mvb" data-k="mv" data-f="'+f.id+'" data-fid="">'+(f.folder?'':'✔ ')+'Sin carpeta (Inicio)</button>'+folders.map(function(x){return '<button class="mvb" data-k="mv" data-f="'+f.id+'" data-fid="'+x.id+'">'+(f.folder==x.id?'✔ ':'')+esc(x.name)+'</button>'}).join(''):'<p>Todavía no tenés carpetas.<br>Tocá el ícono de carpeta con + arriba a la derecha para crear una.</p>';
+ dlg('Mover a carpeta',b)}
+function folderMenu(id,btn){
+ var x=folders.filter(function(q){return q.id==id})[0];if(!x)return;delArm=null;var m=$('menu');
+ m.innerHTML='<button data-a="frn">Renombrar</button><button class="d" data-a="fdel">Eliminar carpeta</button>';
+ m.style.display='block';var r=btn.getBoundingClientRect();
+ m.style.top=Math.min(r.bottom,innerHeight-m.offsetHeight-10)+'px';m.style.left=Math.max(8,r.right-m.offsetWidth)+'px';
+ m.onclick=function(e){var a=e.target.dataset.a;if(!a)return;
+  if(a=='fdel'){if(delArm!=id){delArm=id;e.target.textContent='Tocá otra vez para eliminar';return}
+   files.forEach(function(f){if(f.folder==id){f.folder=null;dbPut(f)}});folders=folders.filter(function(q){return q!=x});dbDel(id);if(curFolder==id)curFolder=null;hideMenu();render();toast('Carpeta eliminada. Sus archivos pasaron a Inicio');return}
+  hideMenu();
+  if(a=='frn')askName('Renombrar carpeta',x.name,function(n){x.name=n;dbPut(x);render()});
+ };
+}
+window.addEventListener('popstate',function(){if(curFolder){curFolder=null;render()}});
+/* pantalla de carga */
+(function(){var iv=$('introv');if(!iv)return;
+ function end(){var d=$('intro');if(!d)return;d.style.opacity='0';setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},450)}
+ iv.addEventListener('ended',end);iv.addEventListener('error',end);$('intro').addEventListener('click',end);
+ var p=iv.play&&iv.play();if(p&&p.catch)p.catch(end);setTimeout(end,7000)})();
+/* actualizaciones sin reinstalar */
+var UPD_URL='https://esteban1612.github.io/visor-updates/index.html';
+async function checkUpdate(){
+ try{var r=await fetch(UPD_URL+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;var t=await r.text();
+  var m=t.match(/var BUILD=(\d+);/);if(!m)return;var nb=+m[1];
+  if(nb<=(window.RUN_BUILD||0)||nb<=(+localStorage.getItem('upd_build')||0))return;
+  if(t.indexOf('id="appjs"')<0||t.indexOf('id="root"')<0||t.indexOf('</html>')<0)return;
+  localStorage.setItem('upd_html',t);localStorage.setItem('upd_build',String(nb));
+  dlg('Actualizaci\u00f3n lista','<p>Hay una versi\u00f3n nueva de la app.</p><button class="ok" data-k="reload">Aplicar ahora</button><div style="clear:both"></div>');
+ }catch(e){}
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
+async function checkOpenWith(){
+ var P=(window.Capacitor&&Capacitor.Plugins)||{};if(!P.OpenWith)return;
+ try{var r=await P.OpenWith.getPending();if(!r||!r.path)return;
+  var res=await fetch(Capacitor.convertFileSrc('file://'+r.path));var b=await res.blob();
+  var o={id:Date.now()+'_ow',name:r.name,size:b.size,type:r.mime||b.type,cat:catOf(r.name),date:Date.now(),fav:false,opened:0,blob:b};
+  files.push(o);dbPut(o);render();openFile(o);
+ }catch(e){toast('No pude abrir el archivo: '+((e&&e.message)||e))}
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)checkOpenWith()});
+openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});render();checkOpenWith();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
+</script>
+<script>
+var BUILD=1;window.RUN_BUILD=BUILD;
+(function(){
+ var LS=null;try{LS=window.localStorage}catch(e){}
+ function get(k){try{return LS.getItem(k)}catch(e){return null}}
+ function del(k){try{LS.removeItem(k)}catch(e){}}
+ var js=document.getElementById('appjs').textContent;
+ try{
+  if(get('upd_boot')){del('upd_html');del('upd_build');del('upd_boot')}
+  else{
+   var h=get('upd_html'),b=+get('upd_build')||0;
+   if(h&&b>BUILD){
+    var d=new DOMParser().parseFromString(h,'text/html'),c=d.getElementById('css'),r=d.getElementById('root'),a=d.getElementById('appjs');
+    if(c&&r&&a){
+     document.getElementById('css').textContent=c.textContent;
+     document.getElementById('root').innerHTML=r.innerHTML;
+     js=a.textContent;window.RUN_BUILD=b;
+     try{LS.setItem('upd_boot','1')}catch(e){}
+     setTimeout(function(){if(!window.__booted&&get('upd_boot')){del('upd_html');del('upd_build');del('upd_boot');location.reload()}},5000);
+    }
+   }else if(h){del('upd_html');del('upd_build')}
+  }
+ }catch(e){}
+ var sc=document.createElement('script');sc.textContent=js;document.body.appendChild(sc);
+})();
+</script>
+</body>
+</html>
