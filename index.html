@@ -349,7 +349,7 @@ function fmtXml(t){try{var d=new DOMParser().parseFromString(t,'application/xml'
  var x=new XMLSerializer().serializeToString(d).replace(/>\s*</g,'>\n<'),pad=0,out='';
  x.split('\n').forEach(function(n){if(/^<\//.test(n))pad=Math.max(pad-1,0);out+=new Array(pad+1).join('  ')+n+'\n';if(/^<[^!?\/][^>]*[^\/]>$/.test(n))pad++});return out}catch(e){return t}}
 function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
-var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7},APP_UPD=4;
+var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7},APP_UPD=5;
 try{var _s=JSON.parse(localStorage.getItem('vset')||'null');if(_s){for(var _k in _s)SET[_k]=_s[_k]}else{var _t=localStorage.getItem('vt');if(_t)SET.theme=_t}}catch(e){}
 function saveSet(){try{localStorage.setItem('vset',JSON.stringify(SET))}catch(e){}}
 var themeMode=SET.theme;
@@ -461,18 +461,18 @@ $('selbar').onclick=function(e){var a=e.target.dataset.sa;if(!a)return;
  m.addEventListener('contextmenu',function(e){if(e.target.closest('.row'))e.preventDefault()});
 })();
 /* ===== reportar error ===== */
-var CONTACT={wa:'',mail:''};
-function reportDlg(){var b='<textarea id="rpt" rows="5" placeholder="Contanos qu\u00e9 pas\u00f3 o qu\u00e9 te gustar\u00eda que tenga la app..."></textarea><p class="note">Se agrega solo la versi\u00f3n de la app y del celular.</p>';
- if(CONTACT.wa)b+='<button class="mvb" data-k="rpt" data-v="wa">Enviar por WhatsApp</button>';
- if(CONTACT.mail)b+='<button class="mvb" data-k="rpt" data-v="mail">Enviar por correo</button>';
- b+='<button class="mvb" data-k="rpt" data-v="share">'+((CONTACT.wa||CONTACT.mail)?'Enviar con otra app':'Enviar (eleg\u00ed la app)')+'</button>';dlg('Reportar un error o sugerencia',b)}
-async function sendReport(how){var m=(($('rpt')||{}).value||'').trim();
- var txt='Visor de Archivos \u00b7 versi\u00f3n 1.0 \u00b7 actualizaci\u00f3n '+APP_UPD+' (build '+(window.RUN_BUILD||1)+')\n'+navigator.userAgent+'\n\n'+m;
- if(how=='wa'){location.href='https://wa.me/'+CONTACT.wa.replace(/\D/g,'')+'?text='+encodeURIComponent(txt);return}
- if(how=='mail'){location.href='mailto:'+CONTACT.mail+'?subject='+encodeURIComponent('Visor de Archivos: reporte')+'&body='+encodeURIComponent(txt);return}
+var CONTACT={wa:'5491136520765',mail:'esteban16dic@gmail.com'};
+function reportDlg(){dlg('Reportar un error o sugerencia','<textarea id="rpt" rows="5" placeholder="Contanos qué pasó o qué te gustaría que tenga la app..."></textarea><p class="note">Se envía tu mensaje junto con el modelo de tu celular.</p><button class="mvb" data-k="rpt" data-v="wa">Enviar por WhatsApp</button><button class="mvb" data-k="rpt" data-v="mail">Enviar por Gmail</button>')}
+async function deviceModel(){
  var P=(window.Capacitor&&Capacitor.Plugins)||{};
- try{if(P.Share){await P.Share.share({title:'Reporte',text:txt});return}if(navigator.share){await navigator.share({title:'Reporte',text:txt});return}}catch(e){if(e&&e.name=='AbortError')return}
- toast('Compartir no est\u00e1 disponible en esta pantalla.')}
+ try{if(P.OpenWith&&P.OpenWith.getDevice){var r=await P.OpenWith.getDevice();if(r&&r.model)return r.model}}catch(e){}
+ try{var u=navigator.userAgentData;if(u&&u.getHighEntropyValues){var h=await u.getHighEntropyValues(['model']);if(h&&h.model&&h.model!='K')return h.model}}catch(e){}
+ var m=(navigator.userAgent.match(/Android[^;]*;\s*([^;)]+?)(?:\sBuild|;|\))/)||[])[1];
+ return(m&&m!='K')?m.trim():'no disponible'}
+function reportUrls(model,msg){var txt='Modelo: '+model+'\n\n'+msg;
+ return{wa:'https://wa.me/'+CONTACT.wa+'?text='+encodeURIComponent(txt),mail:'mailto:'+CONTACT.mail+'?subject='+encodeURIComponent('Reporte - Visor de Archivos')+'&body='+encodeURIComponent(txt)}}
+async function sendReport(how){var m=(($('rpt')||{}).value||'').trim();
+ var u=reportUrls(await deviceModel(),m);location.href=(how=='wa')?u.wa:u.mail}
 /* ===== configuracion ===== */
 function applySet(){themeMode=SET.theme;applyTheme();document.documentElement.style.setProperty('--fz',SET.fz);$('viewer').classList.toggle('night',!!SET.night)}
 function seg(label,key,opts){return '<div class="srow"><div class="sl">'+label+'</div><div class="seg">'+opts.map(function(o){return '<button data-st="'+key+':'+o[0]+'" class="'+(String(SET[key])==String(o[0])?'on':'')+'">'+o[1]+'</button>'}).join('')+'</div></div>'}
@@ -525,7 +525,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)chec
 openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});trash=files.filter(function(f){return f.deleted});files=files.filter(function(f){return !f.deleted});purgeTrash();render();checkOpenWith();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=6;window.RUN_BUILD=BUILD;
+var BUILD=7;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
