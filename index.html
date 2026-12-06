@@ -25,6 +25,12 @@ body{background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,
 #dlg .box{background:var(--card);border-radius:16px;padding:20px;max-width:380px;width:100%;max-height:80vh;overflow:auto}
 #dlg h2{margin:0 0 10px;font-size:18px}
 #dlg p,#dlg li{font-size:15px;margin:6px 0}
+#dlg.upd h2,#dlg.upd .box>.ok{display:none}
+#dlg .updi{text-align:center;color:var(--ac);margin-top:4px}
+#dlg .updb{display:flex;gap:10px;margin-top:16px}
+#dlg .updb button{flex:1;border-radius:10px;padding:12px 8px;font-size:15px;font-weight:600;cursor:pointer}
+#dlg .updb .sec{background:var(--card);color:var(--fg);border:1px solid var(--bd)}
+#dlg .updb .pri{background:var(--ac);color:#fff;border:0}
 #dlg ol{padding-left:20px;margin:6px 0}
 #dlg .ok{margin-top:14px;background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:15px;cursor:pointer;float:right}
 #drawer .ver{margin-top:auto;padding:16px 22px;color:var(--mut);font-size:13px}
@@ -131,6 +137,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-rad
 <button id="n0" class="on"><span>🏠</span>Inicio</button>
 <button id="n1"><span>🕘</span>Reciente</button>
 <button id="n2"><span>♡</span>Favoritos</button>
+<button id="n3"><span>🗑️</span>Papelera</button>
 </nav>
 <div id="scrim"></div>
 <div id="drawer"><div class="dlogo"><svg viewBox="0 0 160 105" width="150" height="98" aria-hidden="true"><g transform="rotate(-18 50 60)"><rect x="20" y="20" width="54" height="68" rx="5" fill="#f26b3a"/><text x="46" y="60" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">PPT</text></g><g transform="rotate(18 110 60)"><rect x="86" y="20" width="54" height="68" rx="5" fill="#2f6fe0"/><text x="114" y="60" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">DOC</text></g><rect x="52" y="12" width="56" height="74" rx="5" fill="#e5352b"/><text x="80" y="54" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">FILES</text></svg><div class="dtitle">Menú de Archivos</div></div>
@@ -182,6 +189,7 @@ function fileRow(f){var m=meta(f.cat),s=selMode;
  return '<div class="row'+(s&&sel[f.id]?' selrow':'')+'">'+(s?'<div class="chk'+(sel[f.id]?' on':'')+'" data-s="'+f.id+'"></div>':'')+'<div class="ic" style="background:'+m[2]+'">'+m[3]+'</div><div class="inf" data-'+(s?'s':'o')+'="'+f.id+'"><b>'+esc(f.name)+'</b><small>'+fd(f.date)+' \u00b7 '+sz(f.size)+'</small></div>'+(s?'':'<button class="ib fav" data-f="'+f.id+'">'+(f.fav?'\u2665':'\u2661')+'</button><button class="ib" data-m="'+f.id+'"><i class="dots"></i></button>')+'</div>'}
 function folderRow(x){var n=files.filter(function(f){return f.folder==x.id}).length;return '<div class="row"><div class="ic" style="background:#f2a900;width:34px;height:42px">'+FSVG+'</div><div class="inf" data-fo="'+x.id+'"><b>'+esc(x.name)+'</b><small>'+n+(n==1?' archivo':' archivos')+'</small></div><button class="ib" data-fm="'+x.id+'"><i class="dots"></i></button></div>'}
 function render(){
+ if(tab==3)return trashTab();
  var h='',fo=curFolder?folders.filter(function(x){return x.id==curFolder})[0]:null;
  if(curFolder&&!fo)curFolder=null;
  var l=files.slice(),empty='',q=searchQ?nrm(searchQ):'';
@@ -218,7 +226,7 @@ function tile(c){return '<div class="tile'+(cat==c[0]?' on':'')+'" data-c="'+c[0
 function byId(id){return files.filter(function(f){return f.id==id})[0]}
 $('main').onclick=function(e){
  if(lpFired){lpFired=false;return}
- var t=e.target.closest('[data-c],[data-o],[data-f],[data-m],[data-fo],[data-fm],[data-up],[data-s],[data-sort],[data-selmode]');if(!t)return;
+ var t=e.target.closest('[data-c],[data-o],[data-f],[data-m],[data-fo],[data-fm],[data-up],[data-s],[data-sort],[data-selmode],[data-tr]');if(!t)return;
  if(t.dataset.up){if(history.state&&history.state.fo)history.back();else{curFolder=null;render()}}
  else if(t.dataset.fo){curFolder=t.dataset.fo;try{history.pushState({fo:1},'')}catch(x){}render()}
  else if(t.dataset.fm)folderMenu(t.dataset.fm,t);
@@ -226,11 +234,14 @@ $('main').onclick=function(e){
  else if(t.dataset.s)toggleSel(t.dataset.s);
  else if(t.dataset.sort)sortDlg();
  else if(t.dataset.selmode)enterSel(null);
+ else if(t.dataset.tr){var p=t.dataset.tr.split(':');
+  if(p[0]=='empty')$('trempty').click();
+  else{var f=trash.filter(function(x){return x.id==p[1]})[0];if(f){if(p[0]=='r')restoreFile(f);else{trash=trash.filter(function(x){return x!=f});dbDel(f.id);render();toast('Borrado para siempre')}}}}
  else if(t.dataset.o)openFile(byId(t.dataset.o));
  else if(t.dataset.f)toggleFav(byId(t.dataset.f));
  else if(t.dataset.m)showMenu(byId(t.dataset.m),t,false);
 };
-['n0','n1','n2'].forEach(function(id,i){$(id).onclick=function(){tab=i;if(i==0){curFolder=null;cat='all'}['n0','n1','n2'].forEach(function(x,j){$(x).className=j==i?'on':''});render()}});
+['n0','n1','n2','n3'].forEach(function(id,i){$(id).onclick=function(){tab=i;if(i==0){curFolder=null;cat='all'}['n0','n1','n2','n3'].forEach(function(x,j){$(x).className=j==i?'on':''});render()}});
 $('add').onclick=function(){$('inp').click()};
 $('inp').onchange=function(e){
  var a=[].slice.call(e.target.files);a.forEach(function(f,i){var o={id:Date.now()+'_'+i,name:f.name,size:f.size,type:f.type,cat:catOf(f.name),date:Date.now(),fav:false,opened:0,folder:curFolder,blob:f};files.push(o);dbPut(o)});
@@ -338,7 +349,7 @@ function fmtXml(t){try{var d=new DOMParser().parseFromString(t,'application/xml'
  var x=new XMLSerializer().serializeToString(d).replace(/>\s*</g,'>\n<'),pad=0,out='';
  x.split('\n').forEach(function(n){if(/^<\//.test(n))pad=Math.max(pad-1,0);out+=new Array(pad+1).join('  ')+n+'\n';if(/^<[^!?\/][^>]*[^\/]>$/.test(n))pad++});return out}catch(e){return t}}
 function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
-var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7},APP_UPD=3;
+var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7},APP_UPD=4;
 try{var _s=JSON.parse(localStorage.getItem('vset')||'null');if(_s){for(var _k in _s)SET[_k]=_s[_k]}else{var _t=localStorage.getItem('vt');if(_t)SET.theme=_t}}catch(e){}
 function saveSet(){try{localStorage.setItem('vset',JSON.stringify(SET))}catch(e){}}
 var themeMode=SET.theme;
@@ -346,7 +357,7 @@ function applyTheme(){var r=document.documentElement;if(themeMode=='auto')r.remo
 applyTheme();
 function openDrawer(){$('ver').textContent='Versi\u00f3n 1.0 \u00b7 actualizaci\u00f3n '+APP_UPD;$('scrim').style.display='block';$('drawer').classList.add('open')}
 function closeDrawer(){$('scrim').style.display='none';$('drawer').classList.remove('open')}
-function dlg(t,h){$('dt').textContent=t;$('db').innerHTML=h;$('dlg').style.display='flex'}
+function dlg(t,h){$('dlg').classList.remove('upd');$('dt').textContent=t;$('db').innerHTML=h;$('dlg').style.display='flex'}
 $('dlg').onclick=function(e){if(e.target.id=='dlg'||e.target.dataset.x)$('dlg').style.display='none'};
 $('hb').onclick=openDrawer;$('scrim').onclick=closeDrawer;
 $('drawer').onclick=async function(e){var b=e.target.closest('[data-d]');if(!b)return;var a=b.dataset.d;closeDrawer();
@@ -413,9 +424,11 @@ function sortDlg(){dlg('Ordenar por',[['name','Nombre (A-Z)'],['date','Fecha (m\
 function trashFile(f,quiet){files=files.filter(function(x){return x!=f});f.deleted=Date.now();trash.push(f);dbPut(f);if(!quiet){render();toast('Movido a la papelera (pod\u00e9s restaurarlo por '+SET.trash+' d\u00edas)')}}
 function restoreFile(f){trash=trash.filter(function(x){return x!=f});delete f.deleted;if(f.folder&&!folders.some(function(x){return x.id==f.folder}))f.folder=null;files.push(f);dbPut(f);renderTrash();if($('settings').style.display=='flex')renderSettings();render();toast('Restaurado: '+f.name)}
 function purgeTrash(){var lim=Date.now()-SET.trash*86400000;trash=trash.filter(function(f){if(f.deleted<lim){dbDel(f.id);return false}return true})}
-function openTrash(){purgeTrash();renderTrash();$('trash').style.display='flex'}
-function renderTrash(){var b=$('trb');if(!trash.length){b.innerHTML='<div class="empty">La papelera est\u00e1 vac\u00eda.</div>';return}
- b.innerHTML='<p class="note">Los archivos eliminados se borran solos a los '+SET.trash+' d\u00edas.</p>'+trash.slice().sort(function(a,c){return c.deleted-a.deleted}).map(function(f){var m=meta(f.cat),left=Math.max(0,Math.ceil((f.deleted+SET.trash*86400000-Date.now())/86400000));
+function openTrash(){$('n3').click()}
+function renderTrash(){if(tab==3)render()}
+function trashTab(){purgeTrash();$('title').textContent='Papelera';
+ if(!trash.length){$('main').innerHTML='<div class="empty">La papelera est\u00e1 vac\u00eda.<br>Los archivos que elimines van a aparecer ac\u00e1.</div>';return}
+ $('main').innerHTML='<div class="crumb"><span class="note" style="margin:0">Se borran solos a los '+SET.trash+' d\u00edas.</span><button class="s" data-tr="empty:x">Vaciar</button></div>'+trash.slice().sort(function(a,c){return c.deleted-a.deleted}).map(function(f){var m=meta(f.cat),left=Math.max(0,Math.ceil((f.deleted+SET.trash*86400000-Date.now())/86400000));
   return '<div class="row"><div class="ic" style="background:'+m[2]+'">'+m[3]+'</div><div class="inf"><b>'+esc(f.name)+'</b><small>Quedan '+left+(left==1?' d\u00eda':' d\u00edas')+'</small></div><button class="s" data-tr="r:'+f.id+'">Restaurar</button> <button class="s" data-tr="d:'+f.id+'">Borrar</button></div>'}).join('')}
 $('trb').onclick=function(e){var b=e.target.closest('[data-tr]');if(!b)return;var p=b.dataset.tr.split(':'),f=trash.filter(function(x){return x.id==p[1]})[0];if(!f)return;
  if(p[0]=='r')restoreFile(f);
@@ -470,7 +483,6 @@ function renderSettings(){$('setb').innerHTML='<h4>Apariencia</h4>'+
  '<h4>Archivos</h4>'+
  seg('Ordenar por','sort',[['name','Nombre'],['date','Fecha'],['size','Tama\u00f1o']])+
  seg('Guardar archivos eliminados','trash',[['3','3 d\u00edas'],['7','7 d\u00edas'],['30','30 d\u00edas']])+
- '<button class="srb" data-st="act:trash">\U0001F5D1  Ver papelera ('+trash.length+')</button>'+
  '<h4>Ayuda</h4><button class="srb" data-st="act:report">\u2709  Reportar un error o sugerencia</button>'}
 function openSettings(){renderSettings();$('settings').style.display='flex'}
 $('setback').onclick=function(){$('settings').style.display='none'};
@@ -497,7 +509,7 @@ async function checkUpdate(){
   if(nb<=(window.RUN_BUILD||0)||nb<=(+localStorage.getItem('upd_build')||0))return;
   if(t.indexOf('id="appjs"')<0||t.indexOf('id="root"')<0||t.indexOf('</html>')<0)return;
   localStorage.setItem('upd_html',t);localStorage.setItem('upd_build',String(nb));
-  dlg('Actualizaci\u00f3n lista','<p>Hay una versi\u00f3n nueva de la app.</p><button class="ok" data-k="reload">Aplicar ahora</button><div style="clear:both"></div>');
+  dlg('','<div class="updi"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2"/><path d="M3 12a9 9 0 0 1 15.5-6.2"/><path d="M18.5 2v4h-4"/><path d="M5.5 22v-4h4"/></svg></div><p style="text-align:center;margin:10px 0">Esteban Vallejos subi\u00f3 una actualizaci\u00f3n con nuevas funciones, elija aceptar para actualizar la app.</p><div class="updb"><button class="sec" data-x="1">Actualizar luego</button><button class="pri" data-k="reload">Aceptar</button></div>');$('dlg').classList.add('upd');
  }catch(e){}
 }
 document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate()});
@@ -513,7 +525,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)chec
 openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});trash=files.filter(function(f){return f.deleted});files=files.filter(function(f){return !f.deleted});purgeTrash();render();checkOpenWith();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=5;window.RUN_BUILD=BUILD;
+var BUILD=6;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
