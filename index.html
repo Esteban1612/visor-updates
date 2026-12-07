@@ -424,13 +424,13 @@ function fmtXml(t){try{var d=new DOMParser().parseFromString(t,'application/xml'
  var x=new XMLSerializer().serializeToString(d).replace(/>\s*</g,'>\n<'),pad=0,out='';
  x.split('\n').forEach(function(n){if(/^<\//.test(n))pad=Math.max(pad-1,0);out+=new Array(pad+1).join('  ')+n+'\n';if(/^<[^!?\/][^>]*[^\/]>$/.test(n))pad++});return out}catch(e){return t}}
 function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
-var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7},APP_UPD=6;
+var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7},APP_VER='1.0.1';
 try{var _s=JSON.parse(localStorage.getItem('vset')||'null');if(_s){for(var _k in _s)SET[_k]=_s[_k]}else{var _t=localStorage.getItem('vt');if(_t)SET.theme=_t}}catch(e){}
 function saveSet(){try{localStorage.setItem('vset',JSON.stringify(SET))}catch(e){}}
 var themeMode=SET.theme;
 function applyTheme(){var r=document.documentElement;if(themeMode=='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',themeMode)}
 applyTheme();
-function openDrawer(){$('ver').textContent='Versi\u00f3n 1.0 \u00b7 actualizaci\u00f3n '+APP_UPD;$('scrim').style.display='block';$('drawer').classList.add('open')}
+function openDrawer(){$('ver').textContent='Versi\u00f3n '+APP_VER;$('scrim').style.display='block';$('drawer').classList.add('open')}
 function closeDrawer(){$('scrim').style.display='none';$('drawer').classList.remove('open')}
 function dlg(t,h){$('dlg').classList.remove('upd');$('dt').textContent=t;$('db').innerHTML=h;$('dlg').style.display='flex'}
 $('dlg').onclick=function(e){if(e.target.id=='dlg'||e.target.dataset.x)$('dlg').style.display='none'};
@@ -600,7 +600,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)chec
 openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});trash=files.filter(function(f){return f.deleted});files=files.filter(function(f){return !f.deleted});purgeTrash();render();checkOpenWith();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=8;window.RUN_BUILD=BUILD;
+var BUILD=9;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
