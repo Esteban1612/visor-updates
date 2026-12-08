@@ -140,6 +140,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-rad
 <div id="sbar"><input id="sq" type="search" placeholder="Buscar archivos o carpetas"><button class="ib" id="sx" aria-label="Cerrar búsqueda">✕</button></div>
 <div id="main"></div>
 <input id="inp" type="file" multiple style="display:none">
+<input id="rin" type="file" accept=".zip,.rar,application/zip,application/x-zip-compressed" style="display:none">
 <button id="add" aria-label="Agregar archivos">+</button>
 <nav>
 <button id="n0" class="on"><span>🏠</span>Inicio</button>
@@ -152,7 +153,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-rad
 <button data-d="pro"><span>🏅</span>Pasar a Pro</button>
 <button data-d="how"><span>💡</span>Cómo usar</button>
 <button data-d="lang"><span>🌐</span>Idioma</button>
-<button data-d="set"><span>⚙️</span>Configuración</button>
+<button data-d="set"><span>⚙️</span>Configuración</button><button data-d="bak"><span>💾</span>Copia de seguridad</button>
 <button data-d="priv"><span>🔒</span>Política de privacidad</button>
 <button data-d="share"><span>↗️</span>Compartir App</button><div class="ver" id="ver"></div></div>
 <div id="dlg"><div class="box"><h2 id="dt"></h2><div id="db"></div><button class="ok" data-x="1">Cerrar</button></div></div>
@@ -274,7 +275,9 @@ function hideMenu(){$('menu').style.display='none'}
 document.addEventListener('click',function(e){if(!e.target.closest('#menu')&&!e.target.closest('[data-m]')&&!e.target.closest('#vmore'))hideMenu()},true);
 async function share(f){
  var P=(window.Capacitor&&Capacitor.Plugins)||{};
- if(P.Share&&P.Filesystem){try{var b64=await new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(String(r.result).split(',')[1])};r.onerror=no;r.readAsDataURL(f.blob)});var w=await P.Filesystem.writeFile({path:f.name,data:b64,directory:'CACHE'});await P.Share.share({title:f.name,url:w.uri});return}catch(e){if(/cancel/i.test((e&&e.message)||''))return;toast('No se pudo compartir: '+((e&&e.message)||e));return}}
+ if(P.Share&&P.Filesystem){try{var CH=3*1024*1024,w=null,b64f=function(b){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(String(r.result).split(',')[1])};r.onerror=no;r.readAsDataURL(b)})};
+  for(var o=0;o==0||o<f.blob.size;o+=CH){var c=await b64f(f.blob.slice(o,o+CH));if(o==0)w=await P.Filesystem.writeFile({path:f.name,data:c,directory:'CACHE'});else await P.Filesystem.appendFile({path:f.name,data:c,directory:'CACHE'})}
+  await P.Share.share({title:f.name,url:w.uri});return}catch(e){if(/cancel/i.test((e&&e.message)||''))return;toast('No se pudo compartir: '+((e&&e.message)||e));return}}
  var file=new File([f.blob],f.name,{type:f.type||'application/octet-stream'});
  try{
   if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:f.name});return}
@@ -420,11 +423,74 @@ async function openFb2(f,vb){var x=new DOMParser().parseFromString(await f.blob.
  var bd=[].filter.call(x.getElementsByTagName('body'),function(b){return b.getAttribute('name')!='notes'});
  vb.innerHTML='<div class="book" id="bk">'+bd.map(cv).join('')+'</div>';var bk=$('bk');zfn=function(){bk.style.fontSize=(18*zoom*SET.fz)+'px'};zfn()}
 $('dlg').addEventListener('click',function(e){if(e.target.dataset.k=='bkc'){$('dlg').style.display='none';if(window.__bkShow)window.__bkShow(+e.target.dataset.i)}});
+/* ===== copia de seguridad ===== */
+var CRCT=(function(){var t=[],c,n,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u8){var c=0xFFFFFFFF;for(var i=0;i<u8.length;i++)c=CRCT[(c^u8[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+async function deflateRaw(u8){var cs=new CompressionStream('deflate-raw'),w=cs.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(cs.readable).arrayBuffer())}
+var NOZ=['pdf','jpg','jpeg','png','gif','webp','zip','epub','docx','xlsx','cbz','mp3','mp4','m4a','rar','7z','gz'];
+async function makeZip(ents){var parts=[],cd=[],off=0,te=new TextEncoder();
+ for(var i=0;i<ents.length;i++){var e=ents[i],nb=te.encode(e.name),raw=e.data,crc=crc32(raw),m=0,body=raw;
+  if(NOZ.indexOf(extOf(e.name))<0&&raw.length>200){try{var d=await deflateRaw(raw);if(d.length<raw.length){m=8;body=d}}catch(x){}}
+  var lh=new DataView(new ArrayBuffer(30));
+  lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,m,true);lh.setUint16(12,0x21,true);
+  lh.setUint32(14,crc,true);lh.setUint32(18,body.length,true);lh.setUint32(22,raw.length,true);lh.setUint16(26,nb.length,true);
+  parts.push(new Blob([lh,nb,body]));
+  var ch=new DataView(new ArrayBuffer(46));
+  ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,m,true);ch.setUint16(14,0x21,true);
+  ch.setUint32(16,crc,true);ch.setUint32(20,body.length,true);ch.setUint32(24,raw.length,true);ch.setUint16(28,nb.length,true);ch.setUint32(42,off,true);
+  cd.push(ch,nb);off+=30+nb.length+body.length}
+ var cds=0;cd.forEach(function(p){cds+=p.byteLength});
+ var ed=new DataView(new ArrayBuffer(22));ed.setUint32(0,0x06054b50,true);ed.setUint16(8,ents.length,true);ed.setUint16(10,ents.length,true);ed.setUint32(12,cds,true);ed.setUint32(16,off,true);
+ return new Blob(parts.concat(cd,[ed]),{type:'application/zip'})}
+function safeName(n){return String(n).replace(/[\\\/:*?"<>|]/g,'_')}
+async function makeBackup(){var ents=[],used={},man={v:1,app:APP_VER,folders:folders.map(function(f){return{id:f.id,name:f.name}}),files:[]};
+ for(var i=0;i<files.length;i++){var f=files[i],fo=folders.filter(function(x){return x.id==f.folder})[0],dir=fo?safeName(fo.name)+'/':'',nm=safeName(f.name),p=dir+nm,k=2;
+  while(used[p]){p=dir+nm.replace(/(\.[^.]*)?$/,' ('+k+')$1');k++}used[p]=1;
+  ents.push({name:p,data:new Uint8Array(await f.blob.arrayBuffer())});
+  man.files.push({p:p,n:f.name,fo:f.folder||null,fav:!!f.fav,d:f.date,t:f.type||''})}
+ ents.unshift({name:'copia-visor.json',data:new TextEncoder().encode(JSON.stringify(man))});
+ return makeZip(ents)}
+function backupDlg(){var t=files.reduce(function(s,f){return s+f.size},0);
+ dlg('Copia de seguridad','<p>Tenés '+files.length+(files.length==1?' archivo':' archivos')+' y '+folders.length+(folders.length==1?' carpeta':' carpetas')+' ('+sz(t)+').</p><button class="mvb" data-k="bkmk">💾  Crear copia de seguridad</button><button class="mvb" data-k="bkrest">⬆️  Subí acá tu copia de seguridad (.zip)</button><p class="note">La copia se guarda en un .zip con tus carpetas y archivos. Después elegís dónde guardarla (Drive, WhatsApp, tus archivos...). Para restaurar, elegí ese .zip.</p>')}
+async function doBackup(){
+ if(!files.length&&!folders.length)return toast('No hay nada para guardar todavía');
+ toast('Preparando la copia...');
+ try{var b=await makeBackup(),d=new Date(),p2=function(n){return('0'+n).slice(-2)};
+  await share({name:'Copia-Visor-'+d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'.zip',blob:b,type:'application/zip'})}
+ catch(e){toast('No se pudo crear la copia: '+((e&&e.message)||e))}}
+var pendRest=null;
+$('rin').onchange=async function(e){var f=e.target.files[0];e.target.value='';if(!f)return;
+ try{var u8=new Uint8Array(await f.arrayBuffer());
+  if(u8[0]==0x52&&u8[1]==0x61&&u8[2]==0x72)return dlg('Copia de seguridad','<p>Ese archivo es un <b>.rar</b> y la app no puede abrirlo. Las copias de la app se guardan en <b>.zip</b>. Elegí el .zip.</p>');
+  var Z=zipIndex(u8),names=Object.keys(Z).filter(function(n){return!/\/$/.test(n)&&n!='copia-visor.json'}),man=null;
+  if(!names.length)throw new Error('la copia está vacía');
+  if(Z['copia-visor.json']){try{man=JSON.parse(new TextDecoder().decode(await zipRead(u8,Z['copia-visor.json'])))}catch(x){}}
+  var nf=man&&man.folders?man.folders.length:Object.keys(Z).filter(function(n){return/\/$/.test(n)}).length;
+  pendRest={u8:u8,Z:Z,man:man,names:names};
+  dlg('Restaurar copia','<p>La copia tiene '+names.length+(names.length==1?' archivo':' archivos')+(nf?' y '+nf+(nf==1?' carpeta':' carpetas'):'')+'.</p><p>Se suman a lo que ya tenés. Los que ya existen con el mismo nombre y carpeta se saltean.</p><button class="ok" data-k="dorest">Restaurar</button><div style="clear:both"></div>')
+ }catch(err){toast('No pude leer la copia: '+((err&&err.message)||err))}};
+async function doRestore(){var r=pendRest;pendRest=null;if(!r)return;$('dlg').style.display='none';toast('Restaurando...');
+ try{var added=0,skipped=0,fmap={},man=r.man;
+  var folderFor=function(name){var x=folders.filter(function(q){return q.name==name})[0];if(!x){x={id:'fld_'+Date.now()+'_'+Math.floor(Math.random()*1e5),kind:'folder',name:name,date:Date.now()};folders.push(x);dbPut(x)}return x};
+  if(man&&man.folders)man.folders.forEach(function(f){fmap[f.id]=folderFor(f.name)});
+  var list=man&&man.files?man.files:r.names.map(function(n){var i=n.indexOf('/');return{p:n,n:n.slice(n.lastIndexOf('/')+1),fo:i>0?'@'+n.slice(0,i):null}});
+  var have={};files.forEach(function(x){have[x.name+'|'+(x.folder||'')+'|'+x.size]=1});
+  for(var i=0;i<list.length;i++){var m=list[i],e=r.Z[m.p];if(!e)continue;
+   var fo=null;if(m.fo)fo=String(m.fo).charAt(0)=='@'?folderFor(String(m.fo).slice(1)).id:(fmap[m.fo]?fmap[m.fo].id:null);
+   var data=await zipRead(r.u8,e),key=m.n+'|'+(fo||'')+'|'+data.length;if(have[key]){skipped++;continue}
+   var o={id:Date.now()+'_r'+i,name:m.n,size:data.length,type:m.t||'',cat:catOf(m.n),date:m.d||Date.now(),fav:!!m.fav,opened:0,folder:fo,blob:new Blob([data],{type:m.t||''})};
+   files.push(o);dbPut(o);added++}
+  render();toast('Listo: '+added+(added==1?' archivo restaurado':' archivos restaurados')+(skipped?' ('+skipped+' ya estaban)':''))}
+ catch(err){toast('No se pudo restaurar: '+((err&&err.message)||err))}}
+$('dlg').addEventListener('click',function(e){var k=e.target.dataset.k;
+ if(k=='bkmk'){$('dlg').style.display='none';doBackup()}
+ else if(k=='bkrest')$('rin').click();
+ else if(k=='dorest')doRestore()});
 function fmtXml(t){try{var d=new DOMParser().parseFromString(t,'application/xml');if(d.getElementsByTagName('parsererror').length)return t;
  var x=new XMLSerializer().serializeToString(d).replace(/>\s*</g,'>\n<'),pad=0,out='';
  x.split('\n').forEach(function(n){if(/^<\//.test(n))pad=Math.max(pad-1,0);out+=new Array(pad+1).join('  ')+n+'\n';if(/^<[^!?\/][^>]*[^\/]>$/.test(n))pad++});return out}catch(e){return t}}
 function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
-var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7},APP_VER='1.0.1';
+var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7},APP_VER='1.0.2';
 try{var _s=JSON.parse(localStorage.getItem('vset')||'null');if(_s){for(var _k in _s)SET[_k]=_s[_k]}else{var _t=localStorage.getItem('vt');if(_t)SET.theme=_t}}catch(e){}
 function saveSet(){try{localStorage.setItem('vset',JSON.stringify(SET))}catch(e){}}
 var themeMode=SET.theme;
@@ -437,7 +503,23 @@ $('dlg').onclick=function(e){if(e.target.id=='dlg'||e.target.dataset.x)$('dlg').
 $('hb').onclick=openDrawer;$('scrim').onclick=closeDrawer;
 $('drawer').onclick=async function(e){var b=e.target.closest('[data-d]');if(!b)return;var a=b.dataset.d;closeDrawer();
  if(a=='pro')dlg('Pasar a Pro','<p>La versión Pro todavía no existe. Próximamente: más funciones.</p><p>Mientras tanto, todo es gratis y sin anuncios.</p>');
- else if(a=='how')dlg('Cómo usar','<ol><li>Tocá el botón + y elegí tus archivos.</li><li>Tocá un archivo para abrirlo.</li><li>Con los tres puntitos de cada archivo podés compartir, marcar favorito, convertir a PDF o eliminar.</li><li>Abajo tenés Inicio, Reciente y Favoritos.</li></ol>');
+ else if(a=='how')dlg('Cómo usar','<ol>'+
+ '<li><b>Agregar archivos:</b> tocá el botón <b>+</b> (abajo a la derecha) y elegí uno o varios archivos. Quedan guardados en la app. Si estás dentro de una carpeta, se agregan ahí.</li>'+
+ '<li><b>Abrir un archivo:</b> tocalo en la lista. Lee PDF, Word (.docx), Excel y CSV, imágenes, texto, HTML, XML y libros (EPUB, CBZ, FB2). Arriba tenés <b>+</b> y <b>−</b> para el zoom o el tamaño del texto, y la luna para el modo noche.</li>'+
+ '<li><b>PDF y libros:</b> el PDF recuerda la página donde quedaste. El EPUB recuerda el capítulo y tiene Anterior, Siguiente e Índice.</li>'+
+ '<li><b>Categorías:</b> los botones de arriba (TODOS, PPT, DOC, XLS, PDF, IMG, HTML, XML, TXT y LIBROS) filtran la lista. LIBROS muestra libros y PDF. MP3 y MP4 dicen Próximamente.</li>'+
+ '<li><b>Carpetas:</b> el ícono de carpeta con <b>+</b> (arriba a la derecha) crea una. Tocala para entrar. Con sus tres puntitos la renombrás o la eliminás (sus archivos vuelven a Inicio).</li>'+
+ '<li><b>Buscar y ordenar:</b> la lupa de arriba busca por nombre. En la lista, el botón <b>Ordenar</b> cambia el orden por nombre, fecha o tamaño.</li>'+
+ '<li><b>Menú de cada archivo (tres puntitos):</b> Compartir archivo, Copiar, Renombrar, Favoritos, Convertir a PDF, Mover a carpeta, Detalles y Eliminar.</li>'+
+ '<li><b>Seleccionar varios:</b> dejá apretado un archivo (o tocá <b>Seleccionar</b>), marcá los que quieras y usá Mover, Compartir o Eliminar.</li>'+
+ '<li><b>Favoritos y Reciente:</b> tocá el corazón de un archivo para marcarlo. Las pestañas de abajo muestran tus favoritos y lo último que abriste.</li>'+
+ '<li><b>Papelera:</b> lo que eliminás va a la pestaña Papelera. Ahí podés Restaurar, Borrar o Vaciar. Se borra solo pasados los días que elijas en Configuración.</li>'+
+ '<li><b>Configuración:</b> tema claro, oscuro o automático, tamaño de letra, modo noche, días en la papelera y Reportar un error o sugerencia (por WhatsApp o Gmail).</li>'+
+ '<li><b>Copia de seguridad:</b> guarda todos tus archivos y carpetas en un .zip para que elijas dónde guardarlo (Drive, WhatsApp, etc.). Desde el mismo botón podés subir ese .zip para restaurar todo.</li>'+
+ '<li><b>Abrir desde otras apps:</b> en WhatsApp o en tu administrador de archivos, tocá un archivo y elegí <b>Visor de Archivos</b>. Si elegís Siempre, queda como app predeterminada para ese tipo de archivo.</li>'+
+ '<li><b>Compartir App:</b> manda el APK de la app a otra persona.</li>'+
+ '<li><b>Actualizaciones:</b> con internet, la app avisa cuando hay una versión nueva. Tocá <b>Aceptar</b> para actualizar.</li></ol>');
+ else if(a=='bak')backupDlg();
  else if(a=='set')openSettings();
  else if(a=='lang')dlg('Idioma','<p>✔ Español</p><p>Más idiomas, próximamente.</p>');
  else if(a=='priv')dlg('Política de privacidad','<p>Tus archivos se guardan solo en tu celular. No se suben a ningún servidor.</p><p>La app no tiene anuncios ni recopila datos tuyos.</p>');
@@ -600,7 +682,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)chec
 openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});trash=files.filter(function(f){return f.deleted});files=files.filter(function(f){return !f.deleted});purgeTrash();render();checkOpenWith();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=9;window.RUN_BUILD=BUILD;
+var BUILD=10;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
