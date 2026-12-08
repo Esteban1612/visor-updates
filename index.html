@@ -155,7 +155,8 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-rad
 <button data-d="lang"><span>🌐</span>Idioma</button>
 <button data-d="set"><span>⚙️</span>Configuración</button><button data-d="bak"><span>💾</span>Copia de seguridad</button>
 <button data-d="priv"><span>🔒</span>Política de privacidad</button>
-<button data-d="share"><span>↗️</span>Compartir App</button><div class="ver" id="ver"></div></div>
+<button data-d="share"><span>↗️</span>Compartir App</button>
+<div class="ver" id="ver"></div></div>
 <div id="dlg"><div class="box"><h2 id="dt"></h2><div id="db"></div><button class="ok" data-x="1">Cerrar</button></div></div>
 <div id="menu"></div>
 <div id="viewer"><div class="vh"><button class="ib" id="vback">←</button><div id="vt"></div><button class="ib" id="vnight" aria-label="Modo noche"><svg viewBox="0 0 24 24" width="22" height="22" style="pointer-events:none" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" fill="currentColor"/></svg></button><button class="ib" id="vzo">−</button><button class="ib" id="vzi">+</button><button class="ib" id="vmore"><i class="dots"></i></button></div><div id="vb"></div><div id="pgi"></div></div>
@@ -490,7 +491,7 @@ function fmtXml(t){try{var d=new DOMParser().parseFromString(t,'application/xml'
  var x=new XMLSerializer().serializeToString(d).replace(/>\s*</g,'>\n<'),pad=0,out='';
  x.split('\n').forEach(function(n){if(/^<\//.test(n))pad=Math.max(pad-1,0);out+=new Array(pad+1).join('  ')+n+'\n';if(/^<[^!?\/][^>]*[^\/]>$/.test(n))pad++});return out}catch(e){return t}}
 function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
-var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7},APP_VER='1.0.2';
+var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7},APP_VER='1.0.3';
 try{var _s=JSON.parse(localStorage.getItem('vset')||'null');if(_s){for(var _k in _s)SET[_k]=_s[_k]}else{var _t=localStorage.getItem('vt');if(_t)SET.theme=_t}}catch(e){}
 function saveSet(){try{localStorage.setItem('vset',JSON.stringify(SET))}catch(e){}}
 var themeMode=SET.theme;
@@ -514,12 +515,14 @@ $('drawer').onclick=async function(e){var b=e.target.closest('[data-d]');if(!b)r
  '<li><b>Seleccionar varios:</b> dejá apretado un archivo (o tocá <b>Seleccionar</b>), marcá los que quieras y usá Mover, Compartir o Eliminar.</li>'+
  '<li><b>Favoritos y Reciente:</b> tocá el corazón de un archivo para marcarlo. Las pestañas de abajo muestran tus favoritos y lo último que abriste.</li>'+
  '<li><b>Papelera:</b> lo que eliminás va a la pestaña Papelera. Ahí podés Restaurar, Borrar o Vaciar. Se borra solo pasados los días que elijas en Configuración.</li>'+
- '<li><b>Configuración:</b> tema claro, oscuro o automático, tamaño de letra, modo noche, días en la papelera y Reportar un error o sugerencia (por WhatsApp o Gmail).</li>'+
+ '<li><b>Configuración:</b> tema claro, oscuro o automático, tamaño de letra, modo noche, días en la papelera y avisos de actualización.</li>'+
+ '<li><b>Reportar un error:</b> está en el menú de 3 barras, debajo de Compartir App. Se envía por WhatsApp o Gmail junto con el modelo de tu celular.</li>'+
  '<li><b>Copia de seguridad:</b> guarda todos tus archivos y carpetas en un .zip para que elijas dónde guardarlo (Drive, WhatsApp, etc.). Desde el mismo botón podés subir ese .zip para restaurar todo.</li>'+
  '<li><b>Abrir desde otras apps:</b> en WhatsApp o en tu administrador de archivos, tocá un archivo y elegí <b>Visor de Archivos</b>. Si elegís Siempre, queda como app predeterminada para ese tipo de archivo.</li>'+
  '<li><b>Compartir App:</b> manda el APK de la app a otra persona.</li>'+
  '<li><b>Actualizaciones:</b> con internet, la app avisa cuando hay una versión nueva. Tocá <b>Aceptar</b> para actualizar.</li></ol>');
  else if(a=='bak')backupDlg();
+ else if(a=='report')reportDlg();
  else if(a=='set')openSettings();
  else if(a=='lang')dlg('Idioma','<p>✔ Español</p><p>Más idiomas, próximamente.</p>');
  else if(a=='priv')dlg('Política de privacidad','<p>Tus archivos se guardan solo en tu celular. No se suben a ningún servidor.</p><p>La app no tiene anuncios ni recopila datos tuyos.</p>');
@@ -640,7 +643,8 @@ function renderSettings(){$('setb').innerHTML='<h4>Apariencia</h4>'+
  '<h4>Archivos</h4>'+
  seg('Ordenar por','sort',[['name','Nombre'],['date','Fecha'],['size','Tama\u00f1o']])+
  seg('Guardar archivos eliminados','trash',[['3','3 d\u00edas'],['7','7 d\u00edas'],['30','30 d\u00edas']])+
- '<h4>Ayuda</h4><button class="srb" data-st="act:report">\u2709  Reportar un error o sugerencia</button>'}
+ '<h4>Ayuda</h4>'+
+ '<div class="srow"><div class="sl">Reportar un error o sugerencia</div><div class="seg"><button data-st="act:report">Enviar</button></div></div>'}
 function openSettings(){renderSettings();$('settings').style.display='flex'}
 $('setback').onclick=function(){$('settings').style.display='none'};
 $('setb').onclick=function(e){var b=e.target.closest('[data-st]');if(!b)return;var p=b.dataset.st.split(':'),k=p[0],v=p[1];
@@ -682,7 +686,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)chec
 openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});trash=files.filter(function(f){return f.deleted});files=files.filter(function(f){return !f.deleted});purgeTrash();render();checkOpenWith();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=10;window.RUN_BUILD=BUILD;
+var BUILD=12;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
