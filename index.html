@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data: https://esteban1612.github.io; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Visor de archivos</title>
 <style id="css">
@@ -160,6 +161,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-rad
 <button data-d="lang"><span>🌐</span>Idioma</button>
 <button data-d="set"><span>⚙️</span>Configuración</button><button data-d="bak"><span>💾</span>Copia de seguridad</button>
 <button data-d="priv"><span>🔒</span>Política de privacidad</button>
+<button data-d="sec"><span>🛡️</span>Política de seguridad</button>
 <button data-d="share"><span>↗️</span>Compartir App</button>
 <button data-d="report"><span>🐞</span>Reportar un error o sugerencia</button>
 <div class="ver" id="ver"></div></div>
@@ -380,7 +382,7 @@ async function openFile(f){
   if(f.cat=='img'){var u=URL.createObjectURL(f.blob);vb.innerHTML='<img alt="">';var im=vb.firstChild;im.onload=function(){zfn=function(){im.style.width=(Math.min(innerWidth-24,im.naturalWidth)*zoom)+'px'};zfn()};im.src=u}
   else if(ext=='pdf'){
    if(!window.pdfjsLib)return vb.innerHTML='<div class="msg">No se pudo cargar el lector de PDF.</div>';
-   var d=await pdfjsLib.getDocument({data:await f.blob.arrayBuffer()}).promise;vb.innerHTML='';
+   var d=await pdfjsLib.getDocument({data:await f.blob.arrayBuffer(),isEvalSupported:false}).promise;vb.innerHTML='';
    var pw=function(){return Math.min(innerWidth-24,900)},w=pw(),np=d.numPages,pgi=$('pgi'),ready=false,moved=false,svT=null;
    zfn=function(){var ww=pw();vb.querySelectorAll('canvas').forEach(function(c){c.style.width=(ww*zoom)+'px'})};
    var goPage=function(n){var cs=vb.querySelectorAll('canvas.page'),c=cs[n-1];if(c)vb.scrollTop=c.getBoundingClientRect().top-vb.getBoundingClientRect().top+vb.scrollTop-8};
@@ -392,17 +394,17 @@ async function openFile(f){
     if(i==f.lastPage&&i>1){goPage(i);toast('Retomando en la p\u00e1gina '+i)}
     await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;if(i==1)upd()}
    if(cur==f){if(f.lastPage>1&&!moved)goPage(f.lastPage);upd();ready=true}}
-  else if(ext=='docx'){var r=await mammoth.convertToHtml({arrayBuffer:await f.blob.arrayBuffer()});vb.innerHTML='<div class="doc">'+r.value+'</div>'}
+  else if(ext=='docx'){var r=await mammoth.convertToHtml({arrayBuffer:await f.blob.arrayBuffer()});vb.innerHTML='<div class="doc">'+safeHtml(r.value)+'</div>'}
   else if(f.cat=='xls'){
    var wb=ext=='csv'?XLSX.read(await f.blob.text(),{type:'string'}):XLSX.read(await f.blob.arrayBuffer(),{type:'array'});
    vb.innerHTML='<div class="tabs"></div><div class="tw" style="overflow:auto"></div>';var tb=vb.firstChild,tw=vb.lastChild;
-   var show=function(n){tw.innerHTML=XLSX.utils.sheet_to_html(wb.Sheets[n]).replace(/<table/,'<table class="tbl"')};
+   var show=function(n){tw.innerHTML=safeHtml(XLSX.utils.sheet_to_html(wb.Sheets[n])).replace(/<table/,'<table class="tbl"')};
    wb.SheetNames.forEach(function(n){var b=document.createElement('button');b.textContent=n;b.onclick=function(){show(n)};tb.appendChild(b)});show(wb.SheetNames[0])}
   else if(f.cat=='book'){await openBook(f,ext,vb)}
   else if(f.cat=='mp3'||f.cat=='mp4'){player(f,URL.createObjectURL(f.blob),vb)}
   else if(f.cat=='html'){var th=await f.blob.text();
    vb.innerHTML='<div class="crumb" style="gap:8px;justify-content:flex-start"><button class="s" id="hv1">P\u00e1gina</button><button class="s" id="hv2">C\u00f3digo</button></div><div id="hbox"></div>';
-   var hb=$('hbox'),showP=function(){hb.innerHTML='<iframe sandbox="" style="width:100%;height:70vh;border:1px solid var(--bd);border-radius:12px;background:#fff"></iframe>';hb.firstChild.srcdoc=th},showC=function(){hb.innerHTML='<pre>'+esc(th)+'</pre>'};
+   var hb=$('hbox'),showP=function(){hb.innerHTML='<iframe sandbox="" style="width:100%;height:70vh;border:1px solid var(--bd);border-radius:12px;background:#fff"></iframe>';var dt=th.match(/^\s*<!doctype[^>]*>/i);hb.firstChild.srcdoc=dt?dt[0]+IFR_CSP+th.slice(dt[0].length):IFR_CSP+th},showC=function(){hb.innerHTML='<pre>'+esc(th)+'</pre>'};
    $('hv1').onclick=showP;$('hv2').onclick=showC;showP()}
   else if(f.cat=='xml'){vb.innerHTML='<pre>'+esc(fmtXml(await f.blob.text()))+'</pre>'}
   else if(f.cat=='ppt'||ext=='doc')vb.innerHTML='<div class="msg">Este formato ('+ext+') no se puede mostrar acá.<br>Podés compartirlo desde el menú ⋮.</div>';
@@ -481,7 +483,7 @@ async function openEpub(f,vb){
   for(var q=0;q<ims.length;q++){var im=ims[q],isI=im.tagName.toLowerCase()=='img',v=im.getAttribute(isI?'src':'xlink:href')||im.getAttribute('href'),k=v?resolvePath(dir,v):'';
    if(k&&Z[k]){if(!cache[k])cache[k]=URL.createObjectURL(new Blob([await zipRead(u8,Z[k])],{type:MIME[extOf(k)]||'image/jpeg'}));
     if(isI)im.setAttribute('src',cache[k]);else{var ni=d.createElement('img');ni.setAttribute('src',cache[k]);(im.closest('svg')||im).replaceWith(ni)}}else if(isI)im.remove()}
-  d.querySelectorAll('a').forEach(function(a){a.removeAttribute('href')});
+  cleanDoc(d);
   if(cur!=f)return;
   bk.innerHTML=d.body?d.body.innerHTML:'';bk.style.fontSize=(18*zoom*SET.fz)+'px';
   if(top!==false)vb.scrollTop=0;
@@ -569,16 +571,29 @@ $('dlg').addEventListener('click',function(e){var k=e.target.dataset.k;
  if(k=='bkmk'){$('dlg').style.display='none';doBackup()}
  else if(k=='bkrest')$('rin').click();
  else if(k=='dorest')doRestore()});
+/* filtro de contenido de archivos: lista blanca de etiquetas y atributos (sin scripts, formularios, enlaces ni recursos remotos) */
+var IFR_CSP="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'\">";
+var BAD_TAGS='script,style,link,iframe,frame,frameset,object,embed,applet,meta,base,title,audio,video,source,track,picture,form,input,button,textarea,select,option,svg,math,canvas,template,noscript,dialog,portal';
+function cleanDoc(d){
+ d.querySelectorAll(BAD_TAGS).forEach(function(x){x.remove()});
+ d.querySelectorAll('*').forEach(function(x){var tag=x.tagName.toLowerCase();
+  [].slice.call(x.attributes).forEach(function(a){var n=a.name.toLowerCase(),ok=false;
+   if(tag=='img'&&n=='src')ok=/^(blob:|data:image\/(png|jpe?g|gif|webp|bmp);)/i.test(a.value);
+   else if(n=='alt'||n=='colspan'||n=='rowspan')ok=true;
+   if(!ok)x.removeAttribute(a.name)})});
+ return d}
+function safeHtml(h){var d=new DOMParser().parseFromString(String(h),'text/html');cleanDoc(d);return d.body?d.body.innerHTML:''}
 function fmtXml(t){try{var d=new DOMParser().parseFromString(t,'application/xml');if(d.getElementsByTagName('parsererror').length)return t;
  var x=new XMLSerializer().serializeToString(d).replace(/>\s*</g,'>\n<'),pad=0,out='';
  x.split('\n').forEach(function(n){if(/^<\//.test(n))pad=Math.max(pad-1,0);out+=new Array(pad+1).join('  ')+n+'\n';if(/^<[^!?\/][^>]*[^\/]>$/.test(n))pad++});return out}catch(e){return t}}
 function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
-var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7,notif:false},APP_VER='1.1.5';
+var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7,notif:false},APP_VER='1.1.6';
 try{var _s=JSON.parse(localStorage.getItem('vset')||'null');if(_s){for(var _k in _s)SET[_k]=_s[_k]}else{var _t=localStorage.getItem('vt');if(_t)SET.theme=_t}}catch(e){}
 function saveSet(){try{localStorage.setItem('vset',JSON.stringify(SET))}catch(e){}}
 var themeMode=SET.theme;
 function applyTheme(){var r=document.documentElement;if(themeMode=='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',themeMode)}
 applyTheme();
+var SECPOL="<p class=\"note\">Visor de Archivos · actualizada en diciembre de 2026</p><p><b>Funciona sin internet.</b><br>Abrir, leer, buscar, organizar y reproducir tus archivos no necesita conexión.</p><p><b>No sube tus archivos.</b><br>Tus archivos, carpetas y la lista de lo que abriste se guardan solo en tu celular. La app no los envía a ningún servidor y no tiene anuncios, estadísticas ni cuentas.</p><p><b>Vos sos responsable de lo que abrís.</b><br>La app muestra cada archivo tal como viene y no es un antivirus. Abrí solo archivos de personas o sitios de confianza: un archivo manipulado puede hacer que la app falle o muestre contenido engañoso.</p><p><b>Copias de seguridad.</b><br>Se crean en tu celular, en un archivo .zip. La app no las sube a ningún lado: vos elegís dónde guardarlas. Si la mandás a una nube o a otra app, esa copia queda bajo las reglas de ese servicio.</p><p><b>Actualizaciones.</b><br>La app solo se conecta a internet para buscar actualizaciones; los reportes abren tu WhatsApp o Gmail y solo si vos los enviás. Busca versiones nuevas solo en esteban1612.github.io/visor-updates, una página del desarrollador, por conexión segura (HTTPS). Descarga una versión solo si su número (BUILD) es mayor que el instalado y la página tiene la estructura esperada, te avisa, y se aplica al abrir la app de nuevo. Si activás los avisos, el celular consulta esa misma dirección en segundo plano. La consulta no envía tus archivos ni datos tuyos (como en cualquier página web, GitHub puede ver tu dirección IP). Los cambios de permisos o del sistema requieren instalar un APK nuevo.</p><p><b>Reportes de error.</b><br>El reporte lleva solo el mensaje que escribís y el modelo de tu celular. Nunca incluye archivos, su contenido ni sus nombres. Se envía desde tu WhatsApp o Gmail y solo si vos tocás enviar.</p><p><b>Permisos.</b><br>Se piden solo cuando usás la función (archivos y música del celular, avisos; el acceso a todos los archivos es opcional, solo para ver documentos del celular) y los podés quitar en Ajustes. Lo que se lee del celular no sale de tu celular.</p><p><b>Compartir.</b><br>Si usás Compartir, el archivo va a la app que elijas y desde ahí rige la política de esa app.</p><p><b>Consejos.</b><br>Mantené la app actualizada, hacé copias de seguridad desde el menú ☰ y descargá el APK solo de una fuente de confianza.</p><p><b>Dudas o problemas.</b><br>Escribinos desde ☰ › Reportar un error o sugerencia.</p>";
 function openDrawer(){$('ver').textContent='Versi\u00f3n '+APP_VER;$('scrim').style.display='block';$('drawer').classList.add('open')}
 function closeDrawer(){$('scrim').style.display='none';$('drawer').classList.remove('open')}
 function dlg(t,h){$('dlg').classList.remove('upd');$('dt').textContent=t;$('db').innerHTML=h;$('dlg').style.display='flex'}
@@ -609,6 +624,7 @@ $('drawer').onclick=async function(e){var b=e.target.closest('[data-d]');if(!b)r
  else if(a=='report')reportDlg();
  else if(a=='set')openSettings();
  else if(a=='lang')dlg('Idioma','<p>✔ Español</p><p>Más idiomas, próximamente.</p>');
+ else if(a=='sec')dlg('Política de seguridad',SECPOL);
  else if(a=='priv')dlg('Política de privacidad','<p>Tus archivos se guardan solo en tu celular. No se suben a ningún servidor.</p><p>La app no tiene anuncios ni recopila datos tuyos.</p>');
  else if(a=='share'){var P=(window.Capacitor&&Capacitor.Plugins)||{};
   if(P.OpenWith&&P.Share){try{toast('Preparando el APK…');var r=await P.OpenWith.copyApk();await P.Share.share({title:'Visor de Archivos',url:'file://'+r.path});return}catch(x){if(/cancel/i.test((x&&x.message)||''))return;toast('No se pudo compartir el APK: '+((x&&x.message)||x));return}}
@@ -856,7 +872,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)chec
 openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});trash=files.filter(function(f){return f.deleted});files=files.filter(function(f){return !f.deleted});purgeTrash();render();checkOpenWith();syncPhone();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=19;window.RUN_BUILD=BUILD;
+var BUILD=20;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
