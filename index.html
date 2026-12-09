@@ -47,6 +47,7 @@ body{background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
 .tile{background:var(--card);border:2px solid transparent;border-radius:16px;padding:12px 4px;text-align:center;font-size:13px;cursor:pointer}
 .tile.on{border-color:var(--ac)}
+.cnt{display:block;color:var(--mut);font-size:12px;margin-top:2px}
 .ic{width:42px;height:52px;border-radius:6px;margin:0 auto 6px;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
 .crumb{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .crumb .s{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;font-size:15px;cursor:pointer}
@@ -83,7 +84,7 @@ nav button.on{color:var(--ac)}
 #viewer .vh{display:flex;align-items:center;gap:4px;background:var(--ac);color:#fff;padding:6px 6px}
 #viewer .vh .ib{color:#fff}
 #vt{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#vb{flex:1;overflow:auto;padding:12px}
+#vb{flex:1;overflow:auto;padding:12px;touch-action:pan-x pan-y}
 .page{display:block;margin:0 auto 12px;background:#fff;box-shadow:0 1px 4px #0003;max-width:none}
 #vb img{display:block;margin:0 auto}
 .doc{background:var(--card);border-radius:12px;padding:16px;overflow-x:auto}
@@ -156,6 +157,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-rad
 <button data-d="set"><span>⚙️</span>Configuración</button><button data-d="bak"><span>💾</span>Copia de seguridad</button>
 <button data-d="priv"><span>🔒</span>Política de privacidad</button>
 <button data-d="share"><span>↗️</span>Compartir App</button>
+<button data-d="report"><span>🐞</span>Reportar un error o sugerencia</button>
 <div class="ver" id="ver"></div></div>
 <div id="dlg"><div class="box"><h2 id="dt"></h2><div id="db"></div><button class="ok" data-x="1">Cerrar</button></div></div>
 <div id="menu"></div>
@@ -174,10 +176,10 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-rad
 var $=function(i){return document.getElementById(i)};
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
 var CATS=[['all','Archivos','#e5484d','TODOS'],['ppt','Archivos PPT','#f26b3a','PPT'],['doc','Archivos DOC','#2f6fe0','DOC'],['xls','Archivos XLS','#1a9d55','XLS'],['pdf','Archivos PDF','#c4302b','PDF'],['img','Imágenes','#8b5cf6','IMG'],['html','Archivos HTML','#0e9aa7','HTML'],['xml','Archivos XML','#d97706','XML'],['txt','Archivos TXT','#6b7280','TXT'],['book','Libros','#a0522d','LIBROS'],['mp3','Archivos MP3','#d6336c','MP3'],['mp4','Archivos MP4','#0c8599','MP4']];
-var files=[],folders=[],trash=[],selMode=false,sel={},searchQ='',lpFired=false,curFolder=null,tab=0,cat='all',db=null,cur=null,zoom=1,zfn=null,delArm=null;
+var files=[],folders=[],trash=[],selMode=false,sel={},searchQ='',lpFired=false,curFolder=null,tab=0,cat='home',db=null,cur=null,zoom=1,zfn=null,delArm=null;
 function catOf(n){var e=(n.split('.').pop()||'').toLowerCase();
  if(['ppt','pptx'].indexOf(e)>-1)return 'ppt';if(['doc','docx'].indexOf(e)>-1)return 'doc';if(['xls','xlsx','csv','ods'].indexOf(e)>-1)return 'xls';
- if(e=='pdf')return 'pdf';if(e=='html'||e=='htm')return 'html';if(e=='xml')return 'xml';if(['jpg','jpeg','png','gif','webp','bmp','svg'].indexOf(e)>-1)return 'img';if(['epub','mobi','azw','azw3','fb2','cbz','cbr','djvu'].indexOf(e)>-1)return 'book';if(['mp3','m4a','wav','ogg','flac','aac','wma'].indexOf(e)>-1)return 'mp3';if(['mp4','mkv','webm','mov','avi','3gp','m4v'].indexOf(e)>-1)return 'mp4';return 'txt'}
+ if(e=='pdf')return 'pdf';if(e=='html'||e=='htm')return 'html';if(e=='xml')return 'xml';if(['jpg','jpeg','png','gif','webp','bmp','svg'].indexOf(e)>-1)return 'img';if(['epub','mobi','azw','azw3','fb2','cbz','cbr','djvu'].indexOf(e)>-1)return 'book';if(['mp3','m4a','wav','ogg','flac','aac','wma','opus','amr'].indexOf(e)>-1)return 'mp3';if(['mp4','mkv','webm','mov','avi','3gp','m4v'].indexOf(e)>-1)return 'mp4';return 'txt'}
 function meta(c){return CATS.filter(function(x){return x[0]==c})[0]||CATS[8]}
 function sz(b){return b<1024?b+' B':b<1048576?Math.round(b/1024)+' KB':(b/1048576).toFixed(1)+' MB'}
 function fd(t){return new Date(t).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'})}
@@ -186,7 +188,7 @@ function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clear
 /* almacenamiento */
 function openDB(){return new Promise(function(ok){try{var r=indexedDB.open('visor',1);r.onupgradeneeded=function(){r.result.createObjectStore('f',{keyPath:'id'})};r.onsuccess=function(){db=r.result;ok()};r.onerror=function(){ok()}}catch(e){ok()}})}
 function dbAll(){return new Promise(function(ok){if(!db)return ok([]);try{var q=db.transaction('f').objectStore('f').getAll();q.onsuccess=function(){ok(q.result)};q.onerror=function(){ok([])}}catch(e){ok([])}})}
-function dbPut(o){if(!db)return;try{db.transaction('f','readwrite').objectStore('f').put(o)}catch(e){}}
+function dbPut(o){if(!db||o.ph)return;try{db.transaction('f','readwrite').objectStore('f').put(o)}catch(e){}}
 function dbDel(id){if(!db)return;try{db.transaction('f','readwrite').objectStore('f').delete(id)}catch(e){}}
 /* pantalla principal */
 var FSVG='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="#fff" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>';
@@ -199,7 +201,9 @@ function fileRow(f){var m=meta(f.cat),s=selMode;
  return '<div class="row'+(s&&sel[f.id]?' selrow':'')+'">'+(s?'<div class="chk'+(sel[f.id]?' on':'')+'" data-s="'+f.id+'"></div>':'')+'<div class="ic" style="background:'+m[2]+(m[3].length>4?';font-size:8px':'')+'">'+m[3]+'</div><div class="inf" data-'+(s?'s':'o')+'="'+f.id+'"><b>'+esc(f.name)+'</b><small>'+fd(f.date)+' \u00b7 '+sz(f.size)+'</small></div>'+(s?'':'<button class="ib fav" data-f="'+f.id+'">'+(f.fav?'\u2665':'\u2661')+'</button><button class="ib" data-m="'+f.id+'"><i class="dots"></i></button>')+'</div>'}
 function folderRow(x){var n=files.filter(function(f){return f.folder==x.id}).length;return '<div class="row"><div class="ic" style="background:#f2a900;width:34px;height:42px">'+FSVG+'</div><div class="inf" data-fo="'+x.id+'"><b>'+esc(x.name)+'</b><small>'+n+(n==1?' archivo':' archivos')+'</small></div><button class="ib" data-fm="'+x.id+'"><i class="dots"></i></button></div>'}
 function render(){
+ $('add').style.display=$('nf').style.display=phoneOn()?'none':'';
  if(tab==3)return trashTab();
+ if(phoneOn())return phoneRender();
  var h='',fo=curFolder?folders.filter(function(x){return x.id==curFolder})[0]:null;
  if(curFolder&&!fo)curFolder=null;
  var l=files.slice(),empty='',q=searchQ?nrm(searchQ):'';
@@ -214,33 +218,46 @@ function render(){
  else if(tab==2){l=sortFiles(l.filter(function(f){return f.fav}));$('title').textContent='Favoritos';empty='No ten\u00e9s favoritos.';if(l.length)h+=lh('Favoritos',true)}
  else if(fo){
   $('title').textContent=fo.name;
-  h+='<div class="crumb"><button class="s" data-up="1">\u2190 Inicio</button><button class="ib" data-fm="'+fo.id+'"><i class="dots"></i></button></div>';
+  h+='<div class="crumb"><button class="s" data-up="1">\u2190 '+(cat=='folders'?'Carpetas':'Inicio')+'</button><button class="ib" data-fm="'+fo.id+'"><i class="dots"></i></button></div>';
   l=sortFiles(l.filter(function(f){return f.folder==fo.id}));empty='Esta carpeta est\u00e1 vac\u00eda.<br>Toc\u00e1 + para agregar archivos.';
   h+=lh('Archivos',true);
  }else{
-  $('title').textContent='Visor de archivos';
-  h+='<div class="tiles">'+CATS.map(function(c){return tile(c)}).join('')+'</div>';
-  if(cat=='all'){
-   if(folders.length)h+='<h3>Carpetas</h3>'+folders.slice().sort(function(a,b){return a.name.localeCompare(b.name,'es',{sensitivity:'base'})}).map(folderRow).join('');
-   l=l.filter(function(f){return !f.folder});
-  }else if(cat=='mp3'||cat=='mp4'){l=[]}else l=l.filter(function(f){return cat=='book'?(f.cat=='book'||f.cat=='pdf'):f.cat==cat});
-  sortFiles(l);h+=(cat=='mp3'||cat=='mp4')?'<h3>'+esc(meta(cat)[1])+'</h3>':lh(esc(meta(cat)[1]),true);
-  empty=(cat=='mp3'||cat=='mp4')?'<span class="soon">Pr\u00f3ximamente</span><br>Estamos preparando '+(cat=='mp3'?'el reproductor de m\u00fasica.':'el reproductor de videos.'):(cat=='all'&&folders.length)?'':'No hay archivos todav\u00eda.<br>Toc\u00e1 + para agregar.';
+  $('title').textContent=cat=='home'?'Visor de archivos':cat=='folders'?'Carpetas':meta(cat)[1];
+  if(cat=='home'){
+   visIds=[];
+   $('main').innerHTML=srcSwitch()+'<div class="tiles">'+CATS.map(function(c){return tile(c,appCount(c[0]))}).join('')+folderTile()+'</div>';
+   return}
+  h+='<div class="crumb"><button class="s" data-home="1">\u2190 Inicio</button></div>';
+  if(cat=='folders'){
+   visIds=[];
+   h+=folders.length?folders.slice().sort(function(a,b){return a.name.localeCompare(b.name,'es',{sensitivity:'base'})}).map(folderRow).join(''):'<div class="empty">Todav\u00eda no ten\u00e9s carpetas.<br>Toc\u00e1 el \u00edcono de carpeta con + (arriba) para crear una.</div>';
+   $('main').innerHTML=h;return}
+  if(cat=='all')l=l.filter(function(f){return !f.folder});
+  else l=l.filter(function(f){return inCat(f,cat)});
+  sortFiles(l);h+=lh(esc(meta(cat)[1]),true);
+  empty='No hay archivos todav\u00eda.<br>Toc\u00e1 + para agregar.';
  }
  visIds=l.map(function(f){return f.id});
  if(!l.length)h+=empty?'<div class="empty">'+empty+'</div>':'';
  else h+=l.map(fileRow).join('');
  $('main').innerHTML=h;
 }
-function tile(c){return '<div class="tile'+(cat==c[0]?' on':'')+'" data-c="'+c[0]+'"><div class="ic" style="background:'+c[2]+(c[3].length>3?';font-size:10px':'')+'">'+c[3]+'</div>'+c[1]+'</div>'}
+function tile(c,n){return '<div class="tile'+(cat==c[0]?' on':'')+'" data-c="'+c[0]+'"><div class="ic" style="background:'+c[2]+(c[3].length>3?';font-size:10px':'')+'">'+c[3]+'</div>'+c[1]+(n==null?'':'<small class="cnt">'+n+'</small>')+'</div>'}
+function inCat(f,c){return c=='all'||(c=='book'?(f.cat=='book'||f.cat=='pdf'):f.cat==c)}
+function appCount(c){return c=='all'?files.filter(function(f){return !f.folder}).length:files.filter(function(f){return inCat(f,c)}).length}
+function folderTile(){return '<div class="tile" data-c="folders"><div class="ic" style="background:#f2a900">'+FSVG+'</div>Carpetas<small class="cnt">'+folders.length+'</small></div>'}
 function byId(id){return files.filter(function(f){return f.id==id})[0]}
 $('main').onclick=function(e){
  if(lpFired){lpFired=false;return}
- var t=e.target.closest('[data-c],[data-o],[data-f],[data-m],[data-fo],[data-fm],[data-up],[data-s],[data-sort],[data-selmode],[data-tr]');if(!t)return;
- if(t.dataset.up){if(history.state&&history.state.fo)history.back();else{curFolder=null;render()}}
+ var t=e.target.closest('[data-c],[data-o],[data-f],[data-m],[data-fo],[data-fm],[data-up],[data-s],[data-sort],[data-selmode],[data-tr],[data-src],[data-ph],[data-pa],[data-home]');if(!t)return;
+ if(t.dataset.src)setSource(t.dataset.src=='phone');
+ else if(t.dataset.ph)openPhone(+t.dataset.ph);
+ else if(t.dataset.pa)phoneAction(t.dataset.pa);
+ else if(t.dataset.up){if(history.state&&history.state.fo)history.back();else{curFolder=null;render()}}
  else if(t.dataset.fo){curFolder=t.dataset.fo;try{history.pushState({fo:1},'')}catch(x){}render()}
  else if(t.dataset.fm)folderMenu(t.dataset.fm,t);
- else if(t.dataset.c){cat=t.dataset.c;render()}
+ else if(t.dataset.home){if(history.state&&history.state.cat)history.back();else{cat='home';render()}}
+ else if(t.dataset.c){cat=t.dataset.c;try{history.pushState({cat:1},'')}catch(x){}render()}
  else if(t.dataset.s)toggleSel(t.dataset.s);
  else if(t.dataset.sort)sortDlg();
  else if(t.dataset.selmode)enterSel(null);
@@ -251,7 +268,7 @@ $('main').onclick=function(e){
  else if(t.dataset.f)toggleFav(byId(t.dataset.f));
  else if(t.dataset.m)showMenu(byId(t.dataset.m),t,false);
 };
-['n0','n1','n2','n3'].forEach(function(id,i){$(id).onclick=function(){tab=i;if(i==0){curFolder=null;cat='all'}['n0','n1','n2','n3'].forEach(function(x,j){$(x).className=j==i?'on':''});render()}});
+['n0','n1','n2','n3'].forEach(function(id,i){$(id).onclick=function(){phoneReq++;tab=i;if(i==0){curFolder=null;cat='home'}['n0','n1','n2','n3'].forEach(function(x,j){$(x).className=j==i?'on':''});render()}});
 $('add').onclick=function(){$('inp').click()};
 $('inp').onchange=function(e){
  var a=[].slice.call(e.target.files);a.forEach(function(f,i){var o={id:Date.now()+'_'+i,name:f.name,size:f.size,type:f.type,cat:catOf(f.name),date:Date.now(),fav:false,opened:0,folder:curFolder,blob:f};files.push(o);dbPut(o)});
@@ -261,6 +278,7 @@ function toggleFav(f){f.fav=!f.fav;dbPut(f);render();if(cur==f)toast(f.fav?'Agre
 /* menú de tres puntitos */
 function showMenu(f,btn,inViewer){
  delArm=null;var m=$('menu');
+ if(f.ph)return phoneMenu(f,btn);
  m.innerHTML=(inViewer?'':'<button data-a="open">Abrir</button>')+'<button data-a="share">Compartir archivo</button><button data-a="copy">Copiar</button><button data-a="ren">Renombrar</button><button data-a="fav">'+(f.fav?'Quitar de favoritos':'Agregar a favoritos')+'</button>'+(f.cat=='pdf'?'':'<button data-a="pdf">Convertir a PDF</button>')+'<button data-a="move">Mover a carpeta</button><button data-a="info">Detalles</button><button class="d" data-a="del">Eliminar</button>';
  m.style.display='block';var r=btn.getBoundingClientRect();
  m.style.top=Math.min(r.bottom,innerHeight-m.offsetHeight-10)+'px';m.style.left=Math.max(8,r.right-m.offsetWidth)+'px';
@@ -287,14 +305,36 @@ async function share(f){
 }
 /* visor */
 $('vback').onclick=closeViewer;$('vmore').onclick=function(e){if(cur)showMenu(cur,e.currentTarget,true)};
-function closeViewer(){$('viewer').style.display='none';cur=null;zfn=null;hideMenu();$('vb').onscroll=null;$('pgi').style.display='none';$('vb').innerHTML=''}
+function closeViewer(){phoneReq++;$('viewer').style.display='none';cur=null;zfn=null;hideMenu();$('vb').onscroll=null;$('pgi').style.display='none';$('vb').innerHTML=''}
 function setZoom(z){zoom=Math.max(.4,Math.min(4,z));if(zfn)zfn()}
+/* gestos del visor: pellizcar con dos dedos y doble toque */
+function zoomAt(z,cx,cy){var vb=$('vb'),r=vb.getBoundingClientRect(),px=vb.scrollLeft+cx-r.left,py=vb.scrollTop+cy-r.top,w=vb.scrollWidth||1,h=vb.scrollHeight||1;
+ setZoom(z);vb.scrollLeft=px*(vb.scrollWidth/w)-(cx-r.left);vb.scrollTop=py*(vb.scrollHeight/h)-(cy-r.top)}
+(function(){var vb=$('vb'),pin=null,raf=0,last=null,tapT=0,tapX=0,tapY=0,moved=false;
+ function dist(t){return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)}
+ vb.addEventListener('touchstart',function(e){
+  if(e.touches.length==2&&zfn){pin={d:dist(e.touches)||1,z:zoom};moved=true;return}
+  if(e.touches.length==1){moved=false;tapX=e.touches[0].clientX;tapY=e.touches[0].clientY}
+ },{passive:true});
+ vb.addEventListener('touchmove',function(e){
+  if(pin&&e.touches.length==2){e.preventDefault();var t=e.touches,cx=(t[0].clientX+t[1].clientX)/2,cy=(t[0].clientY+t[1].clientY)/2,z=pin.z*dist(t)/pin.d;last=[z,cx,cy];
+   var n=Date.now();if(n-raf>30){raf=n;zoomAt(z,cx,cy);last=null}}
+  else if(e.touches.length==1&&Math.hypot(e.touches[0].clientX-tapX,e.touches[0].clientY-tapY)>12)moved=true;
+ },{passive:false});
+ vb.addEventListener('touchend',function(e){
+  if(pin){if(e.touches.length<2){pin=null;if(last){zoomAt(last[0],last[1],last[2]);last=null}}return}
+  if(moved||e.touches.length||!zfn||e.target.closest('button,a,input,select,audio,video,iframe'))return;
+  var t=e.changedTouches[0],n=Date.now();
+  if(n-tapT<320&&Math.hypot(t.clientX-tapX,t.clientY-tapY)<30){tapT=0;zoomAt(zoom>1.1?1:2.5,t.clientX,t.clientY)}else tapT=n;
+ },{passive:true});
+ vb.addEventListener('touchcancel',function(){pin=null});
+})();
 $('vzi').onclick=function(){setZoom(zoom+.25)};$('vzo').onclick=function(){setZoom(zoom-.25)};
 async function openFile(f){
- if(!f)return;cur=f;f.opened=Date.now();dbPut(f);zoom=1;zfn=null;
+ if(!f)return;phoneReq++;cur=f;f.opened=Date.now();dbPut(f);zoom=1;zfn=null;
  $('vt').textContent=f.name;$('viewer').style.display='flex';var vb=$('vb');vb.innerHTML='<div class="msg">Abriendo…</div>';
  var ext=(f.name.split('.').pop()||'').toLowerCase();
- $('pgi').style.display='none';vb.onscroll=null;
+ $('pgi').style.display='none';vb.onscroll=null;vb.style.removeProperty('--fz');
  try{
   if(f.cat=='img'){var u=URL.createObjectURL(f.blob);vb.innerHTML='<img alt="">';var im=vb.firstChild;im.onload=function(){zfn=function(){im.style.width=(Math.min(innerWidth-24,im.naturalWidth)*zoom)+'px'};zfn()};im.src=u}
   else if(ext=='pdf'){
@@ -318,7 +358,7 @@ async function openFile(f){
    var show=function(n){tw.innerHTML=XLSX.utils.sheet_to_html(wb.Sheets[n]).replace(/<table/,'<table class="tbl"')};
    wb.SheetNames.forEach(function(n){var b=document.createElement('button');b.textContent=n;b.onclick=function(){show(n)};tb.appendChild(b)});show(wb.SheetNames[0])}
   else if(f.cat=='book'){await openBook(f,ext,vb)}
-  else if(f.cat=='mp3'||f.cat=='mp4'){vb.innerHTML='<div class="msg"><span class="soon">Pr\u00f3ximamente</span><br>Esta funci\u00f3n todav\u00eda no est\u00e1 disponible.</div>'}
+  else if(f.cat=='mp3'||f.cat=='mp4'){player(f,URL.createObjectURL(f.blob),vb)}
   else if(f.cat=='html'){var th=await f.blob.text();
    vb.innerHTML='<div class="crumb" style="gap:8px;justify-content:flex-start"><button class="s" id="hv1">P\u00e1gina</button><button class="s" id="hv2">C\u00f3digo</button></div><div id="hbox"></div>';
    var hb=$('hbox'),showP=function(){hb.innerHTML='<iframe sandbox="" style="width:100%;height:70vh;border:1px solid var(--bd);border-radius:12px;background:#fff"></iframe>';hb.firstChild.srcdoc=th},showC=function(){hb.innerHTML='<pre>'+esc(th)+'</pre>'};
@@ -326,6 +366,7 @@ async function openFile(f){
   else if(f.cat=='xml'){vb.innerHTML='<pre>'+esc(fmtXml(await f.blob.text()))+'</pre>'}
   else if(f.cat=='ppt'||ext=='doc')vb.innerHTML='<div class="msg">Este formato ('+ext+') no se puede mostrar acá.<br>Podés compartirlo desde el menú ⋮.</div>';
   else{var t=await f.blob.text();if(/\u0000/.test(t.slice(0,2000)))vb.innerHTML='<div class="msg">Este formato no se puede mostrar como texto.</div>';else vb.innerHTML='<pre>'+esc(ext=='json'?pj(t):t)+'</pre>'}
+ if(!zfn&&cur==f&&{doc:1,xls:1,xml:1,txt:1}[f.cat])zfn=function(){vb.style.setProperty('--fz',SET.fz*zoom)};
  }catch(err){vb.innerHTML='<div class="msg">No pude abrir este archivo.<br>'+esc(err.message||err)+'</div>'}
 }
 async function toPdf(f){
@@ -491,7 +532,7 @@ function fmtXml(t){try{var d=new DOMParser().parseFromString(t,'application/xml'
  var x=new XMLSerializer().serializeToString(d).replace(/>\s*</g,'>\n<'),pad=0,out='';
  x.split('\n').forEach(function(n){if(/^<\//.test(n))pad=Math.max(pad-1,0);out+=new Array(pad+1).join('  ')+n+'\n';if(/^<[^!?\/][^>]*[^\/]>$/.test(n))pad++});return out}catch(e){return t}}
 function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
-var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7},APP_VER='1.0.4';
+var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7,notif:false},APP_VER='1.1.1';
 try{var _s=JSON.parse(localStorage.getItem('vset')||'null');if(_s){for(var _k in _s)SET[_k]=_s[_k]}else{var _t=localStorage.getItem('vt');if(_t)SET.theme=_t}}catch(e){}
 function saveSet(){try{localStorage.setItem('vset',JSON.stringify(SET))}catch(e){}}
 var themeMode=SET.theme;
@@ -506,16 +547,17 @@ $('drawer').onclick=async function(e){var b=e.target.closest('[data-d]');if(!b)r
  if(a=='pro')dlg('Pasar a Pro','<p>La versión Pro todavía no existe. Próximamente: más funciones.</p><p>Mientras tanto, todo es gratis y sin anuncios.</p>');
  else if(a=='how')dlg('Cómo usar','<ol>'+
  '<li><b>Agregar archivos:</b> tocá el botón <b>+</b> (abajo a la derecha) y elegí uno o varios archivos. Quedan guardados en la app. Si estás dentro de una carpeta, se agregan ahí.</li>'+
- '<li><b>Abrir un archivo:</b> tocalo en la lista. Lee PDF, Word (.docx), Excel y CSV, imágenes, texto, HTML, XML y libros (EPUB, CBZ, FB2). Arriba tenés <b>+</b> y <b>−</b> para el zoom o el tamaño del texto, y la luna para el modo noche.</li>'+
+ '<li><b>Abrir un archivo:</b> tocalo en la lista. Lee PDF, Word (.docx), Excel y CSV, imágenes, texto, HTML, XML y libros (EPUB, CBZ, FB2). Pellizcá con dos dedos para acercar o alejar, y tocá dos veces para ampliar. Arriba también tenés <b>+</b> y <b>−</b>, y la luna para el modo noche.</li>'+
  '<li><b>PDF y libros:</b> el PDF recuerda la página donde quedaste. El EPUB recuerda el capítulo y tiene Anterior, Siguiente e Índice.</li>'+
- '<li><b>Categorías:</b> los botones de arriba (TODOS, PPT, DOC, XLS, PDF, IMG, HTML, XML, TXT y LIBROS) filtran la lista. LIBROS muestra libros y PDF. MP3 y MP4 dicen Próximamente.</li>'+
+ '<li><b>Categorías:</b> en Inicio tocá un botón (TODOS, PPT, DOC, XLS, PDF, IMG, HTML, XML, TXT, LIBROS, MP3, MP4 o Carpetas) para ver sus archivos; con ← volvés. Cada botón muestra cuántos tiene. LIBROS muestra libros y PDF. MP3 y MP4 se reproducen en la app.</li>'+
+ '<li><b>Archivos del celular</b> (con el APK nuevo): en Inicio tocá <b>Del celular</b> y aceptá los permisos para ver fotos, videos, música y documentos. Al abrir uno, con sus tres puntitos podés guardarlo en la app.</li>'+
  '<li><b>Carpetas:</b> el ícono de carpeta con <b>+</b> (arriba a la derecha) crea una. Tocala para entrar. Con sus tres puntitos la renombrás o la eliminás (sus archivos vuelven a Inicio).</li>'+
  '<li><b>Buscar y ordenar:</b> la lupa de arriba busca por nombre. En la lista, el botón <b>Ordenar</b> cambia el orden por nombre, fecha o tamaño.</li>'+
  '<li><b>Menú de cada archivo (tres puntitos):</b> Compartir archivo, Copiar, Renombrar, Favoritos, Convertir a PDF, Mover a carpeta, Detalles y Eliminar.</li>'+
  '<li><b>Seleccionar varios:</b> dejá apretado un archivo (o tocá <b>Seleccionar</b>), marcá los que quieras y usá Mover, Compartir o Eliminar.</li>'+
  '<li><b>Favoritos y Reciente:</b> tocá el corazón de un archivo para marcarlo. Las pestañas de abajo muestran tus favoritos y lo último que abriste.</li>'+
  '<li><b>Papelera:</b> lo que eliminás va a la pestaña Papelera. Ahí podés Restaurar, Borrar o Vaciar. Se borra solo pasados los días que elijas en Configuración.</li>'+
- '<li><b>Configuración:</b> tema claro, oscuro o automático, tamaño de letra, modo noche y días en la papelera.</li>'+
+ '<li><b>Configuración:</b> tema claro, oscuro o automático, tamaño de letra, modo noche y días en la papelera y, con el APK nuevo, aviso de actualizaciones.</li>'+
  '<li><b>Reportar un error:</b> está en el menú de 3 barras, debajo de Compartir App. Se envía por WhatsApp o Gmail junto con el modelo de tu celular.</li>'+
  '<li><b>Copia de seguridad:</b> guarda todos tus archivos y carpetas en un .zip para que elijas dónde guardarlo (Drive, WhatsApp, etc.). Desde el mismo botón podés subir ese .zip para restaurar todo.</li>'+
  '<li><b>Abrir desde otras apps:</b> en WhatsApp o en tu administrador de archivos, tocá un archivo y elegí <b>Visor de Archivos</b>. Si elegís Siempre, queda como app predeterminada para ese tipo de archivo.</li>'+
@@ -562,7 +604,7 @@ function folderMenu(id,btn){
   if(a=='frn')askName('Renombrar carpeta',x.name,function(n){x.name=n;dbPut(x);render()});
  };
 }
-window.addEventListener('popstate',function(){if(curFolder){curFolder=null;render()}});
+window.addEventListener('popstate',function(){if(curFolder){curFolder=null;render()}else if(cat!='home'){cat='home';render()}});
 /* pantalla de carga: fija, solo se mueve la barra */
 (function(){var d=$('intro');if(!d)return;
  var fill=$('spf'),pct=$('spp'),ok=$('spok'),t0=Date.now(),D=2600,done=false;
@@ -633,6 +675,75 @@ function reportUrls(model,msg){var txt='Modelo: '+model+'\n\n'+msg;
  return{wa:'https://wa.me/'+CONTACT.wa+'?text='+encodeURIComponent(txt),mail:'mailto:'+CONTACT.mail+'?subject='+encodeURIComponent('Reporte - Visor de Archivos')+'&body='+encodeURIComponent(txt)}}
 async function sendReport(how){var m=(($('rpt')||{}).value||'').trim();
  var u=reportUrls(await deviceModel(),m);location.href=(how=='wa')?u.wa:u.mail}
+/* ===== archivos del celular y avisos ===== */
+var phoneMode=false,phoneList=null,phoneStat=null,phoneBusy=false,phoneMax=200,phoneCut=false,phoneReq=0;
+function phone(){return (window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Phone)||null}
+function phoneOn(){return phoneMode&&tab==0&&!curFolder&&!!phone()}
+function srcSwitch(){if(!phone())return '';return '<div class="seg" style="margin-bottom:12px"><button data-src="app" class="'+(phoneMode?'':'on')+'">Mis archivos</button><button data-src="phone" class="'+(phoneMode?'on':'')+'">Del celular</button></div>'}
+function setSource(p){phoneReq++;cat='home';curFolder=null;if(selMode)exitSel();phoneMode=p;phoneMax=200;render();if(p)loadPhone()}
+async function loadPhone(){
+ var P=phone();if(!P||phoneBusy)return;phoneBusy=true;render();
+ try{phoneStat=await P.getStatus();
+  var r=await P.listFiles();phoneCut=!!r.truncated;phoneList=(r.files||[]).map(function(x,i){return{id:'ph'+i,ph:true,uri:x.uri,name:x.name,size:x.size,date:x.date,type:x.mime,cat:catOf(x.name)}});
+ }catch(e){phoneList=[];toast('No pude leer los archivos: '+((e&&e.message)||e))}
+ phoneBusy=false;render()}
+function phoneRender(){
+ $('title').textContent=searchQ?'Buscar en el celular':cat=='home'?'Visor de archivos':meta(cat)[1];
+ var h=srcSwitch(),st=phoneStat;
+ var home=!searchQ&&cat=='home';
+ if(home)h+='<div class="tiles">'+CATS.map(function(c){return tile(c,phoneList?phoneList.filter(function(f){return inCat(f,c[0])}).length:null)}).join('')+'</div>';
+ else if(!searchQ)h+='<div class="crumb"><button class="s" data-home="1">\u2190 Inicio</button></div>';
+ if(st&&!st.media)h+='<button class="srb" data-pa="media">Permitir fotos, videos y m\u00fasica</button>';
+ if(st&&!st.files)h+='<button class="srb" data-pa="files">Permitir carpetas y documentos</button>';
+ visIds=[];
+ if(home&&!phoneBusy&&phoneList){$('main').innerHTML=h;return}
+ if(phoneBusy||!phoneList){$('main').innerHTML=h+'<div class="empty">Buscando archivos\u2026</div>';return}
+ var q=searchQ?nrm(searchQ):'';
+ var l=sortFiles(phoneList.filter(function(f){if(q)return nrm(f.name).indexOf(q)>-1;return inCat(f,cat)}));
+ h+='<div class="lh"><h3>'+(searchQ?'Resultados':esc(meta(cat)[1]))+' ('+l.length+')</h3><span><button class="s" data-sort="1">'+SORTN[SET.sort]+' \u25be</button> <button class="s" data-pa="reload">Actualizar</button></span></div>';
+ if(phoneCut)h+='<p class="note">Se muestran solo los 3000 archivos m\u00e1s nuevos.</p>';
+ if(!l.length)h+='<div class="empty">No encontr\u00e9 archivos'+(st&&(!st.media||!st.files)?'.<br>Revis\u00e1 los permisos de arriba.':'.')+'</div>';
+ h+=l.slice(0,phoneMax).map(function(f){var m=meta(f.cat);return '<div class="row"><div class="ic" style="background:'+m[2]+(m[3].length>4?';font-size:8px':'')+'">'+m[3]+'</div><div class="inf" data-ph="'+f.id.slice(2)+'"><b>'+esc(f.name)+'</b><small>'+fd(f.date)+' \u00b7 '+sz(f.size)+'</small></div></div>'}).join('');
+ if(l.length>phoneMax)h+='<button class="srb" data-pa="more">Ver m\u00e1s</button>';
+ $('main').innerHTML=h}
+async function phoneAction(a){
+ var P=phone();if(!P)return;
+ if(a=='more'){phoneMax+=200;return render()}
+ try{if(a=='media'){var st=await P.requestMedia();if(!st.media)toast('Si no aparece el pedido, activalo en Ajustes \u203a Apps \u203a Visor de Archivos \u203a Permisos')}if(a=='files'){var sf=await P.requestFiles();if(!sf.files)toast('Falta el permiso de carpetas y documentos')}}catch(e){toast('No se pudo pedir el permiso')}
+ loadPhone()}
+async function phoneBlob(f){if(!f.blob){var res=await fetch(f.src);if(!res.ok)throw new Error('no se pudo leer');f.blob=await res.blob()}return f.blob}
+async function openPhone(i){
+ var f=phoneList&&phoneList.filter(function(x){return x.id=='ph'+i})[0];if(!f)return;
+ var n=++phoneReq;
+ try{toast('Abriendo\u2026');var r=await phone().getFile({uri:f.uri,name:f.name});if(n!=phoneReq)return;f.src=Capacitor.convertFileSrc('file://'+r.path);f.blob=null;
+  if(f.cat=='mp3'||f.cat=='mp4'){cur=f;zfn=null;$('vt').textContent=f.name;$('viewer').style.display='flex';$('pgi').style.display='none';$('vb').onscroll=null;player(f,f.src,$('vb'))}
+  else{await phoneBlob(f);if(n==phoneReq)openFile(f)}
+ }catch(e){if(n==phoneReq)toast('No pude abrir el archivo: '+((e&&e.message)||e))}}
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('button,input,[data-c],[data-ph],[data-o]'))phoneReq++},true);
+function player(f,src,vb){var tag=f.cat=='mp3'?'audio':'video';vb.innerHTML='<'+tag+' controls autoplay playsinline style="width:100%;max-height:75vh"></'+tag+'>';vb.firstChild.onerror=function(){vb.innerHTML='<div class="msg">Este formato no se puede reproducir ac\u00e1.<br>Pod\u00e9s compartirlo desde el men\u00fa \u22ee.</div>'};vb.firstChild.src=src}
+function phoneMenu(f,btn){
+ var m=$('menu');m.innerHTML='<button data-a="save">Guardar en la app</button><button data-a="share">Compartir archivo</button><button data-a="info">Detalles</button>';
+ m.style.display='block';var r=btn.getBoundingClientRect();
+ m.style.top=Math.min(r.bottom,innerHeight-m.offsetHeight-10)+'px';m.style.left=Math.max(8,r.right-m.offsetWidth)+'px';
+ m.onclick=async function(e){var a=e.target.dataset.a;if(!a)return;hideMenu();
+  if(a=='info')return toast(f.name+' \u00b7 '+sz(f.size)+' \u00b7 '+fd(f.date));
+  try{var b=await phoneBlob(f);
+   if(a=='share')return share(f);
+   if(files.some(function(x){return x.name==f.name&&x.size==b.size}))return toast('Ya est\u00e1 en Mis archivos');
+   var o={id:Date.now()+'_ph',name:f.name,size:b.size,type:f.type||b.type,cat:f.cat,date:Date.now(),fav:false,opened:0,blob:b};files.push(o);dbPut(o);toast('Guardado en Mis archivos')
+  }catch(x){toast('No se pudo: '+((x&&x.message)||x))}}}
+async function setNotif(on){
+ var P=phone();if(!P)return;
+ try{var st=await P.setNotifications({enabled:on,build:window.RUN_BUILD||0,url:UPD_URL});
+  SET.notif=on&&!!st.notifications;
+  if(on&&!st.notifications)toast('Activ\u00e1 las notificaciones de la app en los ajustes del celular');
+ }catch(e){toast('No se pudo cambiar el aviso')}
+ saveSet();renderSettings()}
+async function syncPhone(){
+ var P=phone();if(!P)return;
+ try{await P.syncBuild({build:window.RUN_BUILD||0});await checkNotif();
+  if(SET.notif){var st=await P.getStatus();if(st.notifications)await P.setNotifications({enabled:true,build:window.RUN_BUILD||0,url:UPD_URL})}
+ }catch(e){}}
 /* ===== configuracion ===== */
 function applySet(){themeMode=SET.theme;applyTheme();document.documentElement.style.setProperty('--fz',SET.fz);$('viewer').classList.toggle('night',!!SET.night)}
 function seg(label,key,opts){return '<div class="srow"><div class="sl">'+label+'</div><div class="seg">'+opts.map(function(o){return '<button data-st="'+key+':'+o[0]+'" class="'+(String(SET[key])==String(o[0])?'on':'')+'">'+o[1]+'</button>'}).join('')+'</div></div>'}
@@ -643,12 +754,13 @@ function renderSettings(){$('setb').innerHTML='<h4>Apariencia</h4>'+
  '<h4>Archivos</h4>'+
  seg('Ordenar por','sort',[['name','Nombre'],['date','Fecha'],['size','Tama\u00f1o']])+
  seg('Guardar archivos eliminados','trash',[['3','3 d\u00edas'],['7','7 d\u00edas'],['30','30 d\u00edas']])+
- '<h4>Ayuda</h4>'+
- '<div class="srow"><div class="sl">Reportar un error o sugerencia</div><div class="seg"><button data-st="act:report">Enviar</button></div></div>'}
-function openSettings(){renderSettings();$('settings').style.display='flex'}
+ (phone()?'<h4>Notificaciones</h4>'+seg('Avisarme cuando haya una actualizaci\u00f3n','notif',[['false','No'],['true','S\u00ed']]):'')}
+async function checkNotif(){var P=phone();if(!P||!SET.notif)return;try{var st=await P.getStatus();if(!st.notifications){SET.notif=false;saveSet();if($('settings').style.display=='flex')renderSettings()}}catch(e){}}
+function openSettings(){renderSettings();$('settings').style.display='flex';checkNotif()}
 $('setback').onclick=function(){$('settings').style.display='none'};
 $('setb').onclick=function(e){var b=e.target.closest('[data-st]');if(!b)return;var p=b.dataset.st.split(':'),k=p[0],v=p[1];
- if(k=='act'){if(v=='trash')openTrash();if(v=='report')reportDlg();return}
+ if(k=='act'){if(v=='trash')openTrash();return}
+ if(k=='notif'){setNotif(v=='true');return}
  if(k=='night')SET.night=(v=='true');else if(k=='fz')SET.fz=parseFloat(v);else if(k=='trash'){SET.trash=parseInt(v,10);purgeTrash()}else SET[k]=v;
  saveSet();applySet();renderSettings();render()};
 $('vnight').onclick=function(){SET.night=!SET.night;saveSet();applySet();toast(SET.night?'Modo noche activado':'Modo noche desactivado')};
@@ -683,10 +795,10 @@ async function checkOpenWith(){
  }catch(e){toast('No pude abrir el archivo: '+((e&&e.message)||e))}
 }
 document.addEventListener('visibilitychange',function(){if(!document.hidden)checkOpenWith()});
-openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});trash=files.filter(function(f){return f.deleted});files=files.filter(function(f){return !f.deleted});purgeTrash();render();checkOpenWith();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
+openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});trash=files.filter(function(f){return f.deleted});files=files.filter(function(f){return !f.deleted});purgeTrash();render();checkOpenWith();syncPhone();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=13;window.RUN_BUILD=BUILD;
+var BUILD=15;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
