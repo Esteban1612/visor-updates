@@ -268,7 +268,7 @@ $('main').onclick=function(e){
  else if(t.dataset.m)showMenu(byId(t.dataset.m),t,false);
 };
 ['n0','n1','n2','n3'].forEach(function(id,i){$(id).onclick=function(){phoneReq++;tab=i;if(i==0){curFolder=null;cat='home'}['n0','n1','n2','n3'].forEach(function(x,j){$(x).className=j==i?'on':''});render()}});
-$('add').onclick=function(){$('inp').click()};
+$('add').onclick=function(){$('inp').accept='';$('inp').click()};
 $('inp').onchange=function(e){
  var a=[].slice.call(e.target.files);a.forEach(function(f,i){var o={id:Date.now()+'_'+i,name:f.name,size:f.size,type:f.type,cat:catOf(f.name),date:Date.now(),fav:false,opened:0,folder:curFolder,blob:f};files.push(o);dbPut(o)});
  e.target.value='';if(a.length)toast(a.length+(a.length>1?' archivos agregados':' archivo agregado'));render();
@@ -328,25 +328,48 @@ function zoomAt(z,cx,cy){var vb=$('vb'),r=vb.getBoundingClientRect(),px=vb.scrol
  },{passive:true});
  vb.addEventListener('touchcancel',function(){pin=null});
 })();
-/* musica para leer: solo en LIBROS (libros y PDF). Usa los MP3 guardados en la app, en orden por nombre */
-var bg=new Audio(),bgId=null,bgUrl=null,bgErr=false;
+/* musica para leer: solo en LIBROS (libros y PDF). Usa los MP3 de la app y los del celular (si diste permiso), en orden por nombre */
+var bg=new Audio(),bgKey=null,bgUrl=null,bgErr=false,bgBusy=false,bgTok=0;
 var ICO_PLAY='<svg viewBox="0 0 24 24" width="26" height="26" style="pointer-events:none" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',ICO_PAUSE='<svg viewBox="0 0 24 24" width="26" height="26" style="pointer-events:none" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></svg>';
-function bgSongs(){return files.filter(function(x){return x.cat=='mp3'}).sort(function(a,b){return a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'})})}
-function bgIdx(l){for(var i=0;i<l.length;i++)if(l[i].id==bgId)return i;return -1}
+function bgByName(a,b){return a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'})}
+/* del celular: solo musica de verdad (sin notas de voz ni sonidos cortos) */
+function bgPhone(){if(!phoneList)return [];return phoneList.filter(function(f){var e=(f.name.split('.').pop()||'').toLowerCase();return f.cat=='mp3'&&['mp3','m4a','aac','flac','wav','ogg'].indexOf(e)>-1&&f.size>=300000}).sort(bgByName)}
+function bgSongs(){var a=files.filter(function(x){return x.cat=='mp3'}).sort(bgByName).map(function(x){return{key:x.id,name:x.name,f:x,app:true}});
+ return a.concat(bgPhone().map(function(x){return{key:'u:'+x.uri,name:x.name,f:x}}))}
+function bgIdx(l){for(var i=0;i<l.length;i++)if(l[i].key==bgKey)return i;return -1}
 function bgUpd(){var l=bgSongs(),i=bgIdx(l);$('mpp').innerHTML=(!bg.paused&&!bg.ended)?ICO_PAUSE:ICO_PLAY;
- $('mtt').textContent=!l.length?'No hay MP3 en la app':bgErr?'No se puede reproducir esta canción':i>-1?l[i].name:'Elegí una canción';
+ $('mtt').textContent=bgBusy?'Cargando…':bgErr?'No se puede reproducir esta canción':i>-1?l[i].name:l.length?'Elegí una canción':'Tocá para agregar canciones';
  $('vmus').classList.toggle('on',$('mus').style.display=='flex')}
-function bgLoad(i,play){var l=bgSongs();if(!l.length)return bgUpd();i=(i%l.length+l.length)%l.length;var s=l[i];bgId=s.id;bgErr=false;
- if(bgUrl)URL.revokeObjectURL(bgUrl);bgUrl=URL.createObjectURL(s.blob);bg.src=bgUrl;if(play)bg.play().catch(function(){});bgUpd()}
+async function bgLoad(i,play){var l=bgSongs();if(!l.length)return bgUpd();i=(i%l.length+l.length)%l.length;var s=l[i],t=++bgTok;
+ bgKey=s.key;bgErr=false;bg.pause();bgBusy=true;bgUpd();
+ try{var b=s.f.blob;
+  if(!b){var r=await phone().getFile({uri:s.f.uri,name:s.f.name}),res=await fetch(Capacitor.convertFileSrc('file://'+r.path));if(!res.ok)throw new Error('no se pudo leer');b=await res.blob()}
+  if(t!=bgTok)return;
+  if(bgUrl)URL.revokeObjectURL(bgUrl);bgUrl=URL.createObjectURL(b);bg.src=bgUrl;bgBusy=false;if(play)bg.play().catch(function(){})
+ }catch(e){if(t==bgTok){bgBusy=false;bgErr=true}}
+ if(t==bgTok)bgUpd()}
 function bgStep(d){var l=bgSongs();if(!l.length)return bgUpd();var i=bgIdx(l);bgLoad(i<0?(d>0?0:l.length-1):i+d,true)}
-bg.onplay=bg.onpause=bgUpd;bg.onended=function(){bgStep(1)};bg.onerror=function(){bgErr=true;bgUpd()};
-$('mpp').onclick=function(){var l=bgSongs();if(!l.length)return bgUpd();if(!bg.src||bgIdx(l)<0||bgErr)return bgLoad(bgIdx(l)<0?0:bgIdx(l),true);if(bg.paused)bg.play().catch(function(){});else bg.pause()};
-$('mprev').onclick=function(){if(bg.src&&bg.currentTime>3){bg.currentTime=0;return}bgStep(-1)};
+bg.onplay=bg.onpause=bgUpd;bg.onended=function(){bgStep(1)};bg.onerror=function(){if(bg.src)bgErr=true;bgUpd()};
+$('mpp').onclick=function(){var l=bgSongs();if(!l.length)return bgOpenList();if(bgBusy)return;var i=bgIdx(l);if(!bg.src||i<0||bgErr)return bgLoad(i<0?0:i,true);if(bg.paused)bg.play().catch(function(){});else bg.pause()};
+$('mprev').onclick=function(){if(bg.src&&!bgBusy&&bg.currentTime>3){bg.currentTime=0;return}bgStep(-1)};
 $('mnext').onclick=function(){bgStep(1)};
-$('mtt').onclick=function(){var l=bgSongs();if(!l.length)return toast('Agregá archivos MP3 con el botón + de Inicio');
- dlg('Elegir canción',l.map(function(x,i){return '<button class="mvb" data-k="bgs" data-v="'+i+'">'+esc(x.name)+'</button>'}).join(''))};
-$('dlg').addEventListener('click',function(e){if(e.target.dataset.k=='bgs'){$('dlg').style.display='none';bgLoad(+e.target.dataset.v,true)}});
-$('vmus').onclick=function(){var on=$('mus').style.display!='flex';$('mus').style.display=on?'flex':'none';if(!on)bg.pause();bgUpd()};
+$('mtt').onclick=function(){bgOpenList()};
+function bgListHtml(){var l=bgSongs(),P=phone(),h='<button class="mvb" data-k="bgadd">+ Agregar canciones</button>';
+ if(P&&phoneStat&&!phoneStat.media)h+='<button class="mvb" data-k="bgperm">Permitir ver la música del celular</button>';
+ if(P&&(phoneBusy||!phoneList))h+='<p class="note">Buscando música del celular…</p>';
+ var na=l.filter(function(x){return x.app}).length;
+ l.forEach(function(x,i){if(i==0&&na)h+='<h3 style="margin:12px 0 2px">En la app</h3>';if(i==na&&i<l.length)h+='<h3 style="margin:12px 0 2px">Del celular</h3>';
+  h+='<button class="mvb" data-k="bgs" data-v="'+i+'">'+esc(x.name)+'</button>'});
+ if(!l.length&&!(P&&(phoneBusy||!phoneList)))h+='<p class="note">Todavía no hay canciones.</p>';
+ return h}
+function bgOpenList(){dlg('Elegir canción',bgListHtml());if(phone()&&!phoneList&&!phoneBusy)loadPhone()}
+/* cuando termina de leer el celular, se refresca la lista si esta abierta */
+function bgPhoneReady(){bgUpd();if($('dlg').style.display=='flex'&&$('dt').textContent=='Elegir canción')$('db').innerHTML=bgListHtml()}
+$('dlg').addEventListener('click',function(e){var k=e.target.dataset.k;
+ if(k=='bgs'){$('dlg').style.display='none';bgLoad(+e.target.dataset.v,true)}
+ else if(k=='bgadd'){$('dlg').style.display='none';$('inp').accept='audio/*,.mp3,.m4a,.aac,.flac,.ogg,.wav';$('inp').click()}
+ else if(k=='bgperm'){phoneAction('media')}});
+$('vmus').onclick=function(){var on=$('mus').style.display!='flex';$('mus').style.display=on?'flex':'none';if(!on)bg.pause();else if(phone()&&!phoneList&&!phoneBusy)loadPhone();bgUpd()};
 function musSetup(f){var ok=f.cat=='book'||(f.name.split('.').pop()||'').toLowerCase()=='pdf';$('vmus').style.display=ok?'':'none';if(!ok){bg.pause();$('mus').style.display='none'}bgUpd()}
 async function openFile(f){
  if(!f)return;phoneReq++;cur=f;f.opened=Date.now();dbPut(f);zoom=1;zfn=null;
@@ -550,7 +573,7 @@ function fmtXml(t){try{var d=new DOMParser().parseFromString(t,'application/xml'
  var x=new XMLSerializer().serializeToString(d).replace(/>\s*</g,'>\n<'),pad=0,out='';
  x.split('\n').forEach(function(n){if(/^<\//.test(n))pad=Math.max(pad-1,0);out+=new Array(pad+1).join('  ')+n+'\n';if(/^<[^!?\/][^>]*[^\/]>$/.test(n))pad++});return out}catch(e){return t}}
 function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
-var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7,notif:false},APP_VER='1.1.4';
+var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7,notif:false},APP_VER='1.1.5';
 try{var _s=JSON.parse(localStorage.getItem('vset')||'null');if(_s){for(var _k in _s)SET[_k]=_s[_k]}else{var _t=localStorage.getItem('vt');if(_t)SET.theme=_t}}catch(e){}
 function saveSet(){try{localStorage.setItem('vset',JSON.stringify(SET))}catch(e){}}
 var themeMode=SET.theme;
@@ -566,7 +589,7 @@ $('drawer').onclick=async function(e){var b=e.target.closest('[data-d]');if(!b)r
  else if(a=='how')dlg('Cómo usar','<ol>'+
  '<li><b>Agregar archivos:</b> tocá el botón <b>+</b> (abajo a la derecha) y elegí uno o varios archivos. Quedan guardados en la app. Si estás dentro de una carpeta, se agregan ahí.</li>'+
  '<li><b>Abrir un archivo:</b> tocalo en la lista. Lee PDF, Word (.docx), Excel y CSV, imágenes, texto, HTML, XML y libros (EPUB, CBZ, FB2). Pellizcá con dos dedos para acercar o alejar, y tocá dos veces para ampliar. Arriba tenés la luna para el modo noche.</li>'+
- '<li><b>Música mientras leés:</b> al abrir un libro o un PDF (LIBROS) aparece una nota musical arriba, al lado de la luna. Tocala para mostrar el reproductor: anterior, play/pausa (es el mismo botón) y siguiente. Toca los MP3 que tengas guardados en la app; tocá el nombre de la canción para elegir otra.</li>'+
+ '<li><b>Música mientras leés:</b> al abrir un libro o un PDF (LIBROS) aparece una nota musical arriba, al lado de la luna. Tocala para mostrar el reproductor: anterior, play/pausa (es el mismo botón) y siguiente. Toca los MP3 guardados en la app y, si diste el permiso de música, también los del celular. Tocá el nombre de la canción para elegir otra o para agregar canciones.</li>'+
  '<li><b>PDF y libros:</b> el PDF recuerda la página donde quedaste. El EPUB recuerda el capítulo y tiene Anterior, Siguiente e Índice.</li>'+
  '<li><b>Categorías:</b> en Inicio tocá un botón (TODOS, PPT, DOC, XLS, PDF, IMG, HTML, XML, TXT, LIBROS, MP3 o MP4) para ver sus archivos; con ← volvés. Cada botón muestra cuántos tiene. LIBROS muestra libros y PDF. MP3 y MP4 se reproducen en la app.</li>'+
  '<li><b>Archivos del celular</b> (con el APK nuevo): en Inicio tocá <b>Del celular</b> y aceptá los permisos para ver fotos, videos, música y documentos. Al abrir uno, con sus tres puntitos podés guardarlo en la app.</li>'+
@@ -721,7 +744,7 @@ async function loadPhone(){
  try{phoneStat=await P.getStatus();
   var r=await P.listFiles();phoneCut=!!r.truncated;phoneList=(r.files||[]).map(function(x,i){return{id:'ph'+i,ph:true,uri:x.uri,name:x.name,size:x.size,date:x.date,type:x.mime,cat:catOf(x.name)}});
  }catch(e){phoneList=[];toast('No pude leer los archivos: '+((e&&e.message)||e))}
- phoneBusy=false;render()}
+ phoneBusy=false;render();bgPhoneReady()}
 function phoneRender(){
  $('title').textContent=searchQ?'Buscar en el celular':cat=='home'?'Visor de archivos':meta(cat)[1];
  var h=srcSwitch(),st=phoneStat;
@@ -833,7 +856,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)chec
 openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});trash=files.filter(function(f){return f.deleted});files=files.filter(function(f){return !f.deleted});purgeTrash();render();checkOpenWith();syncPhone();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=18;window.RUN_BUILD=BUILD;
+var BUILD=19;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
