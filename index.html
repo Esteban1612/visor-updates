@@ -201,6 +201,7 @@ function fileRow(f){var m=meta(f.cat),s=selMode;
  return '<div class="row'+(s&&sel[f.id]?' selrow':'')+'">'+(s?'<div class="chk'+(sel[f.id]?' on':'')+'" data-s="'+f.id+'"></div>':'')+'<div class="ic" style="background:'+m[2]+(m[3].length>4?';font-size:8px':'')+'">'+m[3]+'</div><div class="inf" data-'+(s?'s':'o')+'="'+f.id+'"><b>'+esc(f.name)+'</b><small>'+fd(f.date)+' \u00b7 '+sz(f.size)+'</small></div>'+(s?'':'<button class="ib fav" data-f="'+f.id+'">'+(f.fav?'\u2665':'\u2661')+'</button><button class="ib" data-m="'+f.id+'"><i class="dots"></i></button>')+'</div>'}
 function folderRow(x){var n=files.filter(function(f){return f.folder==x.id}).length;return '<div class="row"><div class="ic" style="background:#f2a900;width:34px;height:42px">'+FSVG+'</div><div class="inf" data-fo="'+x.id+'"><b>'+esc(x.name)+'</b><small>'+n+(n==1?' archivo':' archivos')+'</small></div><button class="ib" data-fm="'+x.id+'"><i class="dots"></i></button></div>'}
 function render(){
+ scheduleSync();
  $('add').style.display=$('nf').style.display=phoneOn()?'none':'';
  if(tab==3)return trashTab();
  if(phoneOn())return phoneRender();
@@ -253,11 +254,11 @@ $('main').onclick=function(e){
  if(t.dataset.src)setSource(t.dataset.src=='phone');
  else if(t.dataset.ph)openPhone(+t.dataset.ph);
  else if(t.dataset.pa)phoneAction(t.dataset.pa);
- else if(t.dataset.up){if(history.state&&history.state.fo)history.back();else{curFolder=null;render()}}
- else if(t.dataset.fo){curFolder=t.dataset.fo;try{history.pushState({fo:1},'')}catch(x){}render()}
+ else if(t.dataset.up){curFolder=null;render()}
+ else if(t.dataset.fo){curFolder=t.dataset.fo;render()}
  else if(t.dataset.fm)folderMenu(t.dataset.fm,t);
- else if(t.dataset.home){if(history.state&&history.state.cat)history.back();else{cat='home';render()}}
- else if(t.dataset.c){cat=t.dataset.c;try{history.pushState({cat:1},'')}catch(x){}render()}
+ else if(t.dataset.home){cat='home';render()}
+ else if(t.dataset.c){cat=t.dataset.c;render()}
  else if(t.dataset.s)toggleSel(t.dataset.s);
  else if(t.dataset.sort)sortDlg();
  else if(t.dataset.selmode)enterSel(null);
@@ -532,7 +533,7 @@ function fmtXml(t){try{var d=new DOMParser().parseFromString(t,'application/xml'
  var x=new XMLSerializer().serializeToString(d).replace(/>\s*</g,'>\n<'),pad=0,out='';
  x.split('\n').forEach(function(n){if(/^<\//.test(n))pad=Math.max(pad-1,0);out+=new Array(pad+1).join('  ')+n+'\n';if(/^<[^!?\/][^>]*[^\/]>$/.test(n))pad++});return out}catch(e){return t}}
 function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
-var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7,notif:false},APP_VER='1.1.1';
+var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7,notif:false},APP_VER='1.1.2';
 try{var _s=JSON.parse(localStorage.getItem('vset')||'null');if(_s){for(var _k in _s)SET[_k]=_s[_k]}else{var _t=localStorage.getItem('vt');if(_t)SET.theme=_t}}catch(e){}
 function saveSet(){try{localStorage.setItem('vset',JSON.stringify(SET))}catch(e){}}
 var themeMode=SET.theme;
@@ -604,7 +605,29 @@ function folderMenu(id,btn){
   if(a=='frn')askName('Renombrar carpeta',x.name,function(n){x.name=n;dbPut(x);render()});
  };
 }
-window.addEventListener('popstate',function(){if(curFolder){curFolder=null;render()}else if(cat!='home'){cat='home';render()}});
+/* boton atras del celular: mientras haya algo para cerrar (archivo, menu, dialogo, carpeta, categoria, pestana...)
+   hay una entrada "guardia" en el historial; al apretar atras se cierra lo de arriba. En Inicio no hay guardia y la app se cierra. */
+var guard=!!(history.state&&history.state.g),skipPop=0,syncT=0;
+function backLayer(){return $('dlg').style.display=='flex'||$('menu').style.display=='block'||$('drawer').classList.contains('open')||$('settings').style.display=='flex'||$('viewer').style.display=='flex'||$('sbar').style.display=='flex'||selMode||!!curFolder||cat!='home'||tab!=0||(phoneMode&&!!phone())}
+function backClose(){
+ if($('dlg').style.display=='flex'){$('dlg').style.display='none';return true}
+ if($('menu').style.display=='block'){hideMenu();return true}
+ if($('drawer').classList.contains('open')){closeDrawer();return true}
+ if($('settings').style.display=='flex'){$('settings').style.display='none';return true}
+ if($('viewer').style.display=='flex'){closeViewer();return true}
+ if($('sbar').style.display=='flex'){$('sb').onclick();return true}
+ if(selMode){exitSel();return true}
+ if(curFolder){curFolder=null;render();return true}
+ if(cat!='home'){cat='home';render();return true}
+ if(tab!=0){$('n0').onclick();return true}
+ if(phoneMode&&phone()){setSource(false);return true}
+ return false}
+function syncGuard(){syncT=0;var need=backLayer();
+ if(need&&!guard){try{history.pushState({g:1},'');guard=true}catch(x){}}
+ else if(!need&&guard){guard=false;skipPop++;try{history.back()}catch(x){skipPop--}}}
+function scheduleSync(){if(!syncT)syncT=setTimeout(syncGuard,0)}
+window.addEventListener('popstate',function(){if(skipPop>0){skipPop--;return}guard=false;backClose();scheduleSync()});
+(function(){var mo=new MutationObserver(scheduleSync);['dlg','menu','settings','viewer','sbar'].forEach(function(i){mo.observe($(i),{attributes:true,attributeFilter:['style']})});mo.observe($('drawer'),{attributes:true,attributeFilter:['class']})})();
 /* pantalla de carga: fija, solo se mueve la barra */
 (function(){var d=$('intro');if(!d)return;
  var fill=$('spf'),pct=$('spp'),ok=$('spok'),t0=Date.now(),D=2600,done=false;
@@ -798,7 +821,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)chec
 openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});trash=files.filter(function(f){return f.deleted});files=files.filter(function(f){return !f.deleted});purgeTrash();render();checkOpenWith();syncPhone();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=15;window.RUN_BUILD=BUILD;
+var BUILD=16;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
