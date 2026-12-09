@@ -155,7 +155,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-rad
 <button id="n3"><span>🗑️</span>Papelera</button>
 </nav>
 <div id="scrim"></div>
-<div id="drawer"><div class="dlogo"><svg viewBox="0 0 160 105" width="150" height="98" aria-hidden="true"><g transform="rotate(-18 50 60)"><rect x="20" y="20" width="54" height="68" rx="5" fill="#f26b3a"/><text x="46" y="60" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">PPT</text></g><g transform="rotate(18 110 60)"><rect x="86" y="20" width="54" height="68" rx="5" fill="#2f6fe0"/><text x="114" y="60" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">DOC</text></g><rect x="52" y="12" width="56" height="74" rx="5" fill="#e5352b"/><text x="80" y="54" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">FILES</text></svg><div class="dtitle">Menú de Archivos</div></div>
+<div id="drawer"><div class="dlogo"><svg viewBox="0 0 160 105" width="150" height="98" aria-hidden="true"><g transform="rotate(-18 50 60)"><rect x="20" y="20" width="54" height="68" rx="5" fill="#1a9d55"/><text x="46" y="60" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">XLS</text></g><g transform="rotate(18 110 60)"><rect x="86" y="20" width="54" height="68" rx="5" fill="#2f6fe0"/><text x="114" y="60" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">DOC</text></g><rect x="52" y="12" width="56" height="74" rx="5" fill="#e5352b"/><text x="80" y="54" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">FILES</text></svg><div class="dtitle">Menú de Archivos</div></div>
 <button data-d="pro"><span>🏅</span>Pasar a Pro</button>
 <button data-d="how"><span>💡</span>Cómo usar</button>
 <button data-d="lang"><span>🌐</span>Idioma</button>
@@ -181,12 +181,13 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--card);border-rad
 <script type="text/plain" id="appjs">
 var $=function(i){return document.getElementById(i)};
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
-var CATS=[['all','Archivos','#e5484d','TODOS'],['ppt','Archivos PPT','#f26b3a','PPT'],['doc','Archivos DOC','#2f6fe0','DOC'],['xls','Archivos XLS','#1a9d55','XLS'],['pdf','Archivos PDF','#c4302b','PDF'],['img','Imágenes','#8b5cf6','IMG'],['html','Archivos HTML','#0e9aa7','HTML'],['xml','Archivos XML','#d97706','XML'],['txt','Archivos TXT','#6b7280','TXT'],['book','Libros','#a0522d','LIBROS'],['mp3','Archivos MP3','#d6336c','MP3'],['mp4','Archivos MP4','#0c8599','MP4']];
+var CATS=[['all','Archivos','#e5484d','TODOS'],['doc','Archivos DOC','#2f6fe0','DOC'],['xls','Archivos XLS','#1a9d55','XLS'],['pdf','Archivos PDF','#c4302b','PDF'],['txt','Archivos TXT','#6b7280','TXT'],['book','Libros','#a0522d','LIBROS'],['mp3','Archivos MP3','#d6336c','MP3'],['mp4','Archivos MP4','#0c8599','MP4']];
 var files=[],folders=[],trash=[],selMode=false,sel={},searchQ='',lpFired=false,curFolder=null,tab=0,cat='home',db=null,cur=null,zoom=1,zfn=null,delArm=null;
+var GONE_EXT=/\.(jpe?g|png|gif|webp|bmp|svg|html?|xml|pptx?)$/i;
 function catOf(n){var e=(n.split('.').pop()||'').toLowerCase();
- if(['ppt','pptx'].indexOf(e)>-1)return 'ppt';if(['doc','docx'].indexOf(e)>-1)return 'doc';if(['xls','xlsx','csv','ods'].indexOf(e)>-1)return 'xls';
- if(e=='pdf')return 'pdf';if(e=='html'||e=='htm')return 'html';if(e=='xml')return 'xml';if(['jpg','jpeg','png','gif','webp','bmp','svg'].indexOf(e)>-1)return 'img';if(['epub','mobi','azw','azw3','fb2','cbz','cbr','djvu'].indexOf(e)>-1)return 'book';if(['mp3','m4a','wav','ogg','flac','aac','wma','opus','amr'].indexOf(e)>-1)return 'mp3';if(['mp4','mkv','webm','mov','avi','3gp','m4v'].indexOf(e)>-1)return 'mp4';return 'txt'}
-function meta(c){return CATS.filter(function(x){return x[0]==c})[0]||CATS[8]}
+ if(['doc','docx'].indexOf(e)>-1)return 'doc';if(['xls','xlsx','csv','ods'].indexOf(e)>-1)return 'xls';
+ if(e=='pdf')return 'pdf';if(['epub','mobi','azw','azw3','fb2','cbz','cbr','djvu'].indexOf(e)>-1)return 'book';if(['mp3','m4a','wav','ogg','flac','aac','wma','opus','amr'].indexOf(e)>-1)return 'mp3';if(['mp4','mkv','webm','mov','avi','3gp','m4v'].indexOf(e)>-1)return 'mp4';return 'txt'}
+function meta(c){return CATS.filter(function(x){return x[0]==c})[0]||CATS.filter(function(x){return x[0]=='txt'})[0]}
 function sz(b){return b<1024?b+' B':b<1048576?Math.round(b/1024)+' KB':(b/1048576).toFixed(1)+' MB'}
 function fd(t){return new Date(t).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'})}
 function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
@@ -379,8 +380,7 @@ async function openFile(f){
  var ext=(f.name.split('.').pop()||'').toLowerCase();
  $('pgi').style.display='none';vb.onscroll=null;vb.style.removeProperty('--fz');
  try{
-  if(f.cat=='img'){var u=URL.createObjectURL(f.blob);vb.innerHTML='<img alt="">';var im=vb.firstChild;im.onload=function(){zfn=function(){im.style.width=(Math.min(innerWidth-24,im.naturalWidth)*zoom)+'px'};zfn()};im.src=u}
-  else if(ext=='pdf'){
+  if(ext=='pdf'){
    if(!window.pdfjsLib)return vb.innerHTML='<div class="msg">No se pudo cargar el lector de PDF.</div>';
    var d=await pdfjsLib.getDocument({data:await f.blob.arrayBuffer(),isEvalSupported:false}).promise;vb.innerHTML='';
    var pw=function(){return Math.min(innerWidth-24,900)},w=pw(),np=d.numPages,pgi=$('pgi'),ready=false,moved=false,svT=null;
@@ -402,33 +402,20 @@ async function openFile(f){
    wb.SheetNames.forEach(function(n){var b=document.createElement('button');b.textContent=n;b.onclick=function(){show(n)};tb.appendChild(b)});show(wb.SheetNames[0])}
   else if(f.cat=='book'){await openBook(f,ext,vb)}
   else if(f.cat=='mp3'||f.cat=='mp4'){player(f,URL.createObjectURL(f.blob),vb)}
-  else if(f.cat=='html'){var th=await f.blob.text();
-   vb.innerHTML='<div class="crumb" style="gap:8px;justify-content:flex-start"><button class="s" id="hv1">P\u00e1gina</button><button class="s" id="hv2">C\u00f3digo</button></div><div id="hbox"></div>';
-   var hb=$('hbox'),showP=function(){hb.innerHTML='<iframe sandbox="" style="width:100%;height:70vh;border:1px solid var(--bd);border-radius:12px;background:#fff"></iframe>';var dt=th.match(/^\s*<!doctype[^>]*>/i);hb.firstChild.srcdoc=dt?dt[0]+IFR_CSP+th.slice(dt[0].length):IFR_CSP+th},showC=function(){hb.innerHTML='<pre>'+esc(th)+'</pre>'};
-   $('hv1').onclick=showP;$('hv2').onclick=showC;showP()}
-  else if(f.cat=='xml'){vb.innerHTML='<pre>'+esc(fmtXml(await f.blob.text()))+'</pre>'}
-  else if(f.cat=='ppt'||ext=='doc')vb.innerHTML='<div class="msg">Este formato ('+ext+') no se puede mostrar acá.<br>Podés compartirlo desde el menú ⋮.</div>';
+  else if(ext=='doc')vb.innerHTML='<div class="msg">Este formato ('+ext+') no se puede mostrar acá.<br>Podés compartirlo desde el menú ⋮.</div>';
   else{var t=await f.blob.text();if(/\u0000/.test(t.slice(0,2000)))vb.innerHTML='<div class="msg">Este formato no se puede mostrar como texto.</div>';else vb.innerHTML='<pre>'+esc(ext=='json'?pj(t):t)+'</pre>'}
- if(!zfn&&cur==f&&{doc:1,xls:1,xml:1,txt:1}[f.cat])zfn=function(){vb.style.setProperty('--fz',SET.fz*zoom)};
+ if(!zfn&&cur==f&&{doc:1,xls:1,txt:1}[f.cat])zfn=function(){vb.style.setProperty('--fz',SET.fz*zoom)};
  }catch(err){vb.innerHTML='<div class="msg">No pude abrir este archivo.<br>'+esc(err.message||err)+'</div>'}
 }
 async function toPdf(f){
  if(!window.jspdf)return toast('No se pudo cargar el conversor de PDF.');
  var ext=(f.name.split('.').pop()||'').toLowerCase();
  if(ext=='pdf')return toast('Ya es un PDF');
- if(f.cat=='ppt'||ext=='doc')return toast('Este formato no se puede convertir a PDF acá.');
+ if(ext=='doc')return toast('Este formato no se puede convertir a PDF acá.');
  toast('Convirtiendo a PDF…');
  try{
   var doc=new window.jspdf.jsPDF({unit:'pt',format:'a4'}),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=40;
-  if(f.cat=='img'){
-   var u=URL.createObjectURL(f.blob),im=new Image();
-   await new Promise(function(ok,no){im.onload=ok;im.onerror=function(){no(new Error('imagen no válida'))};im.src=u});
-   var k=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
-   c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
-   var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
-   var s=Math.min((W-2*M)/c.width,(H-2*M)/c.height),w=c.width*s,h=c.height*s;
-   doc.addImage(c.toDataURL('image/jpeg',.9),'JPEG',(W-w)/2,(H-h)/2,w,h);
-  }else{
+  {
    var t,mono=true;
    if(ext=='docx'){t=(await mammoth.extractRawText({arrayBuffer:await f.blob.arrayBuffer()})).value;mono=false}
    else if(f.cat=='xls'){var wb=ext=='csv'?XLSX.read(await f.blob.text(),{type:'string'}):XLSX.read(await f.blob.arrayBuffer(),{type:'array'});
@@ -572,7 +559,6 @@ $('dlg').addEventListener('click',function(e){var k=e.target.dataset.k;
  else if(k=='bkrest')$('rin').click();
  else if(k=='dorest')doRestore()});
 /* filtro de contenido de archivos: lista blanca de etiquetas y atributos (sin scripts, formularios, enlaces ni recursos remotos) */
-var IFR_CSP="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'\">";
 var BAD_TAGS='script,style,link,iframe,frame,frameset,object,embed,applet,meta,base,title,audio,video,source,track,picture,form,input,button,textarea,select,option,svg,math,canvas,template,noscript,dialog,portal';
 function cleanDoc(d){
  d.querySelectorAll(BAD_TAGS).forEach(function(x){x.remove()});
@@ -583,11 +569,8 @@ function cleanDoc(d){
    if(!ok)x.removeAttribute(a.name)})});
  return d}
 function safeHtml(h){var d=new DOMParser().parseFromString(String(h),'text/html');cleanDoc(d);return d.body?d.body.innerHTML:''}
-function fmtXml(t){try{var d=new DOMParser().parseFromString(t,'application/xml');if(d.getElementsByTagName('parsererror').length)return t;
- var x=new XMLSerializer().serializeToString(d).replace(/>\s*</g,'>\n<'),pad=0,out='';
- x.split('\n').forEach(function(n){if(/^<\//.test(n))pad=Math.max(pad-1,0);out+=new Array(pad+1).join('  ')+n+'\n';if(/^<[^!?\/][^>]*[^\/]>$/.test(n))pad++});return out}catch(e){return t}}
 function pj(t){try{return JSON.stringify(JSON.parse(t),null,2)}catch(e){return t}}
-var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7,notif:false},APP_VER='1.1.6';
+var SET={theme:'auto',night:false,fz:1,sort:'date',trash:7,notif:false},APP_VER='1.1.7';
 try{var _s=JSON.parse(localStorage.getItem('vset')||'null');if(_s){for(var _k in _s)SET[_k]=_s[_k]}else{var _t=localStorage.getItem('vt');if(_t)SET.theme=_t}}catch(e){}
 function saveSet(){try{localStorage.setItem('vset',JSON.stringify(SET))}catch(e){}}
 var themeMode=SET.theme;
@@ -603,10 +586,10 @@ $('drawer').onclick=async function(e){var b=e.target.closest('[data-d]');if(!b)r
  if(a=='pro')dlg('Pasar a Pro','<p>La versión Pro todavía no existe. Próximamente: más funciones.</p><p>Mientras tanto, todo es gratis y sin anuncios.</p>');
  else if(a=='how')dlg('Cómo usar','<ol>'+
  '<li><b>Agregar archivos:</b> tocá el botón <b>+</b> (abajo a la derecha) y elegí uno o varios archivos. Quedan guardados en la app. Si estás dentro de una carpeta, se agregan ahí.</li>'+
- '<li><b>Abrir un archivo:</b> tocalo en la lista. Lee PDF, Word (.docx), Excel y CSV, imágenes, texto, HTML, XML y libros (EPUB, CBZ, FB2). Pellizcá con dos dedos para acercar o alejar, y tocá dos veces para ampliar. Arriba tenés la luna para el modo noche.</li>'+
+ '<li><b>Abrir un archivo:</b> tocalo en la lista. Lee PDF, Word (.docx), Excel y CSV, texto y libros (EPUB, CBZ, FB2). Pellizcá con dos dedos para acercar o alejar, y tocá dos veces para ampliar. Arriba tenés la luna para el modo noche.</li>'+
  '<li><b>Música mientras leés:</b> al abrir un libro o un PDF (LIBROS) aparece una nota musical arriba, al lado de la luna. Tocala para mostrar el reproductor: anterior, play/pausa (es el mismo botón) y siguiente. Toca los MP3 guardados en la app y, si diste el permiso de música, también los del celular. Tocá el nombre de la canción para elegir otra o para agregar canciones.</li>'+
  '<li><b>PDF y libros:</b> el PDF recuerda la página donde quedaste. El EPUB recuerda el capítulo y tiene Anterior, Siguiente e Índice.</li>'+
- '<li><b>Categorías:</b> en Inicio tocá un botón (TODOS, PPT, DOC, XLS, PDF, IMG, HTML, XML, TXT, LIBROS, MP3 o MP4) para ver sus archivos; con ← volvés. Cada botón muestra cuántos tiene. LIBROS muestra libros y PDF. MP3 y MP4 se reproducen en la app.</li>'+
+ '<li><b>Categorías:</b> en Inicio tocá un botón (TODOS, DOC, XLS, PDF, TXT, LIBROS, MP3 o MP4) para ver sus archivos; con ← volvés. Cada botón muestra cuántos tiene. LIBROS muestra libros y PDF. MP3 y MP4 se reproducen en la app.</li>'+
  '<li><b>Archivos del celular</b> (con el APK nuevo): en Inicio tocá <b>Del celular</b> y aceptá los permisos para ver fotos, videos, música y documentos. Al abrir uno, con sus tres puntitos podés guardarlo en la app.</li>'+
  '<li><b>Carpetas:</b> el ícono de carpeta con <b>+</b> (arriba a la derecha) crea una. Aparecen en Inicio, debajo de los botones, como una lista. Tocala para entrar. Con sus tres puntitos la renombrás o la eliminás (sus archivos vuelven a Inicio).</li>'+
  '<li><b>Buscar y ordenar:</b> la lupa de arriba busca por nombre. En la lista, el botón <b>Ordenar</b> cambia el orden por nombre, fecha o tamaño.</li>'+
@@ -758,7 +741,7 @@ function setSource(p){phoneReq++;cat='home';curFolder=null;if(selMode)exitSel();
 async function loadPhone(){
  var P=phone();if(!P||phoneBusy)return;phoneBusy=true;render();
  try{phoneStat=await P.getStatus();
-  var r=await P.listFiles();phoneCut=!!r.truncated;phoneList=(r.files||[]).map(function(x,i){return{id:'ph'+i,ph:true,uri:x.uri,name:x.name,size:x.size,date:x.date,type:x.mime,cat:catOf(x.name)}});
+  var r=await P.listFiles();phoneCut=!!r.truncated;phoneList=(r.files||[]).filter(function(x){return !GONE_EXT.test(x.name)}).map(function(x,i){return{id:'ph'+i,ph:true,uri:x.uri,name:x.name,size:x.size,date:x.date,type:x.mime,cat:catOf(x.name)}});
  }catch(e){phoneList=[];toast('No pude leer los archivos: '+((e&&e.message)||e))}
  phoneBusy=false;render();bgPhoneReady()}
 function phoneRender(){
@@ -872,7 +855,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)chec
 openDB().then(dbAll).then(function(a){folders=a.filter(function(x){return x.kind=='folder'});files=a.filter(function(x){return x.kind!='folder'});files.forEach(function(f){var c=catOf(f.name);if(f.cat!=c){f.cat=c;dbPut(f)}});trash=files.filter(function(f){return f.deleted});files=files.filter(function(f){return !f.deleted});purgeTrash();render();checkOpenWith();syncPhone();window.__booted=1;try{localStorage.removeItem('upd_boot')}catch(x){}setTimeout(checkUpdate,2500)});
 </script>
 <script>
-var BUILD=20;window.RUN_BUILD=BUILD;
+var BUILD=21;window.RUN_BUILD=BUILD;
 (function(){
  var LS=null;try{LS=window.localStorage}catch(e){}
  function get(k){try{return LS.getItem(k)}catch(e){return null}}
